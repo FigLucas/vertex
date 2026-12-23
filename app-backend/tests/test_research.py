@@ -173,23 +173,52 @@ def test_server_balance_private(monkeypatch):
     assert api.personal_key(" example ") == "example"
 
 
-def test_citing_author_is_not_silently_misinterpreted_by_persistent_collections(tmp_path, monkeypatch):
+def test_citing_estimate_does_not_claim_unreliable_total(tmp_path, monkeypatch):
     monkeypatch.setenv('VH_DATA', str(tmp_path))
-    headers = {'X-Vertex-Session': 'a' * 64, 'X-OpenAlex-Key': 'example'}
-    with TestClient(app, headers=headers) as client:
-        search = {'cited_author_id': 'A123'}
-        estimate = client.post('/api/collections/estimate', json=search)
-        assert estimate.status_code == 422
-        assert 'busca de citantes' in estimate.json()['detail']
-        create = client.post('/api/collections', json={'search': search, 'settings': {}})
-        assert create.status_code == 422
-        assert 'busca de citantes' in create.json()['detail']
+    with TestClient(app, headers={'X-Vertex-Session': 'a' * 64, 'X-OpenAlex-Key': 'example'}) as client:
+        for search in ({'cited_author_id': 'A123'}, {'cited_author_ids': ['A123', 'A456']}, {'cited_institution_ids': ['I12']}):
+            estimate = client.post('/api/collections/estimate', json=search)
+            assert estimate.status_code == 422
+            assert 'estimativa' in estimate.json()['detail'].lower()
 
 
-def test_persistent_collections_reject_multiple_cited_authors(tmp_path, monkeypatch):
-    monkeypatch.setenv('VH_DATA', str(tmp_path))
-    headers = {'X-Vertex-Session': 'a' * 64, 'X-OpenAlex-Key': 'example'}
-    with TestClient(app, headers=headers) as client:
-        search = {'cited_author_ids': ['A123', 'A456']}
-        assert client.post('/api/collections/estimate', json=search).status_code == 422
-        assert client.post('/api/collections', json={'search':search,'settings':{}}).status_code == 422
+def test_usage_returns_balance_and_reset_without_exposing_key(monkeypatch):
+    import httpx2 as httpx
+    real_client = httpx.AsyncClient
+    def handler(request):
+        assert request.headers['Authorization'] == 'Bearer personal-test-key'
+        assert request.url.path == '/rate-limit'
+        return httpx.Response(200, json={'api_key': 'personal-test-key', 'rate_limit': {
+            'daily_budget_usd': 1, 'daily_used_usd': 0.2, 'daily_remaining_usd': 0.8,
+            'resets_at': '2026-12-23T15:00:00Z', 'private_field': 'not returned'}})
+    monkeypatch.setattr(api, 'openalex_client', lambda key: real_client(transport=httpx.MockTransport(handler), headers={'Authorization': f'Bearer {key}'}))
+    with TestClient(app) as client:
+        response = client.get('/api/openalex/usage', headers={'X-OpenAlex-Key': 'personal-test-key'})
+    assert response.status_code == 200
+    assert response.json() == {'daily_budget_usd': 1, 'daily_used_usd': 0.2, 'daily_remaining_usd': 0.8, 'resets_at': '2026-12-23T15:00:00Z'}
+
+
+def test_server_usage_uses_configured_key_without_returning_it(monkeypatch):
+    import httpx2 as httpx
+    real_client = httpx.AsyncClient
+    monkeypatch.setenv('OPENALEX_API_KEY', 'private-server-key')
+    def handler(request):
+        assert request.headers['Authorization'] == 'Bearer private-server-key'
+        return httpx.Response(200, json={'api_key': 'private-server-key', 'rate_limit': {
+            'daily_budget_usd': 1, 'daily_used_usd': 0.1, 'daily_remaining_usd': 0.9,
+            'resets_at': '2026-12-23T15:00:00Z'}})
+    monkeypatch.setattr(api, 'openalex_client', lambda key: real_client(transport=httpx.MockTransport(handler), headers={'Authorization': f'Bearer {key}'}))
+    with TestClient(app) as client:
+        response = client.get('/api/openalex/server-usage')
+    assert response.status_code == 200
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.json()['daily_remaining_usd'] == 0.9
+    assert 'private-server-key' not in response.text
+
+
+def test_server_usage_missing_key_is_reported(monkeypatch):
+    monkeypatch.setenv('OPENALEX_API_KEY', '')
+    with TestClient(app) as client:
+        response = client.get('/api/openalex/server-usage')
+    assert response.status_code == 503
+    assert 'OPENALEX_API_KEY' in response.json()['detail']

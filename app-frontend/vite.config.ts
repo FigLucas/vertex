@@ -7,8 +7,9 @@ const require = createRequire(import.meta.url);
 
 export default defineConfig({
   plugins: [react()],
+  cacheDir: process.env.VERTEX_VITE_CACHE_DIR,
   server: {
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    proxy: { '/api': process.env.VERTEX_DEV_API_URL || 'http://127.0.0.1:8000' },
   },
   resolve: {
     // The published bundle contains worker URLs pointing to its build's public

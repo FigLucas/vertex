@@ -11,7 +11,7 @@ export type NodeColorMapping = {
 
 export function getNodeAttributes(network: HeliosNetwork) {
   return network.getNodeAttributeNames().filter((name) => {
-    if (name.startsWith('_') || name.startsWith('$')) return false;
+    if (name.startsWith('_') || name.startsWith('$') || name === 'AlvosCitadosDetalhes' || name === 'FiltroAlvos') return false;
     const info = network.getNodeAttributeInfo(name);
     return info?.dimension === 1 && !info.complex && [
       AttributeType.String, AttributeType.Boolean, AttributeType.Float,

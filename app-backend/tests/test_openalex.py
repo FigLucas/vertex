@@ -571,6 +571,8 @@ def test_multiple_cited_authors_use_union_and_deduplicate_works(context, monkeyp
     assert ('https://openalex.org/W3', 'https://openalex.org/W1') in edges
     assert ('https://openalex.org/W4', 'https://openalex.org/W2') in edges
     assert {n['PapelNaRede'] for n in result['nodes']} == {'Trabalho citado', 'Artigo citante'}
+    assert all(n['ComunidadeInfomap'] == f"{n['ClusterIndex']} · {n['ClusterName']}" for n in result['nodes'])
+    assert {v['id'] for v in json.loads(next(n for n in result['nodes'] if n['id'].endswith('/W4'))['AlvosCitadosDetalhes'])} == {'A123', 'A456'}
 
 
 def test_multiple_cited_author_validation():

@@ -6,22 +6,25 @@ from xlsxwriter import Workbook
 
 from .research import labels
 
-FIELDS = "id title abstract doi publication_year cited_by_count topic authors institutions ClusterIndex ClusterName".split()
+BASE_FIELDS = "id title abstract doi publication_year cited_by_count topic authors institutions".split()
+TARGET_FIELDS = "PapelNaRede AlvosCitados AlvosCitadosDetalhes FiltroAlvos".split()
+FIELDS = BASE_FIELDS + TARGET_FIELDS + ["ClusterIndex", "ClusterName", "ComunidadeInfomap"]
 
 
 def records(db, names, c=None, sort=False, offset=0, limit=-1):
-    query = """SELECT p.*,c FROM papers p JOIN selected USING(id)"""
+    # Older saved databases predate the target columns; preserve their exports.
+    available = {row[1] for row in db.execute("PRAGMA table_info(papers)")}
+    optional = ",".join(f'p.{name}' if name in available else 'NULL' for name in TARGET_FIELDS)
+    query = f"""SELECT p.id,p.title,p.abstract,p.doi,p.year,p.citations,p.topic,p.authors,p.institutions,{optional},c
+                FROM papers p JOIN selected USING(id)"""
     args = []
     if c is not None:
         query += " WHERE c=?"
         args.append(c)
-    query += (
-        " ORDER BY "
-        + ("citations DESC,id" if sort else "c,p.rowid")
-        + " LIMIT ? OFFSET ?"
-    )
+    query += " ORDER BY " + ("citations DESC,p.id" if sort else "c,p.rowid") + " LIMIT ? OFFSET ?"
     for row in db.execute(query, (*args, limit, offset)):
-        yield dict(zip(FIELDS, (*row, names[row[-1]]["name"])))
+        name = names[row[-1]]["name"]
+        yield dict(zip(FIELDS, (*row, name, f"{row[-1]} · {name}")))
 
 
 def safe(x):

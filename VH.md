@@ -30,6 +30,8 @@ Escolha **Citações** ou **Similaridade textual** na tela principal. Em **Filtr
 
 O TF-IDF está incluído. Para habilitar SPECTER no Docker, defina VERTEX_ENABLE_SEMANTIC=1 no .env e execute novamente `docker compose up --build -d`. O primeiro uso requer download do modelo. A execução usa CPU. Para instalação local sem Docker, siga a seção de similaridade semântica do README.
 
+As buscas **Quem cita o autor** e **Quem cita a instituição** também usam a coleta persistente: primeiro coletam os trabalhos dos alvos, depois seus citantes em lotes de até 100 trabalhos. Páginas e lotes são verificados e podem ser retomados. Trabalhos citados e seus citantes são incluídos, com deduplicação, papel na rede e dados de trabalhos conjuntos preservados no SQLite e nas exportações. Os filtros de tópico, ano e afiliação se aplicam aos citantes. Não há estimativa prévia confiável do custo total desse fluxo.
+
 Na coleta persistente, a similaridade considera título e resumo de documentos com resumo utilizável. O campo escolhido para palavras-chave modifica apenas os rótulos. O padrão é cosseno mínimo de 0,20 para TF-IDF ou 0,70 para SPECTER, com até 10 vizinhos escolhidos por trabalho. O grafo usa a união dos pares, portanto o grau final pode exceder esse valor. O Infomap usa pesos e fluxo não direcionado.
 
 O tamanho de bloco indica o máximo de linhas por multiplicação. O sistema pode reduzi-lo em corpora grandes. Comece com 128 e diminua se a memória estiver limitada. Os blocos reduzem o pico de armazenamento das similaridades, mas a quantidade de comparações ainda pode ser quadrática. O servidor reutiliza as arestas compatíveis e os vetores SPECTER completos. Uma interrupção durante a construção das similaridades requer repetir a parte inacabada. Uma sub-rede usa o subgrafo induzido da análise original.
@@ -43,7 +45,7 @@ Em **Gerar rede**, confira os filtros e escolha **Iniciar nova coleta**. O autoc
 - **Conta OpenAlex** aceita chaves temporárias. Deixe em branco para usar o servidor. Apenas contas preenchidas permitem consultar saldos. Selecione uma conta pessoal para estimar o custo e iniciar a coleta com ela. Ao fechar o painel, as chaves são descartadas no navegador. Se precisar retomar a coleta, informe a chave novamente.
 - **Estimar custo** faz uma consulta adicional e não reserva saldo. A estimativa multiplica o número previsto de páginas de até 100 trabalhos pelo preço unitário configurado. Ajuste VH_SEARCH_USD e VH_FILTER_USD conforme a sua conta. Repetições e a própria prévia ficam fora do valor indicado.
 - **Coletas e análises** abre o histórico da sessão do navegador. Fechar o painel ou a aba mantém o processamento no servidor. A pausa é cooperativa e pode aguardar o final de uma etapa, inclusive o Infomap. Após reiniciar o backend, selecione a coleta e clique em **Retomar coleta**. A integridade das páginas é conferida por SHA-256. Uma página ausente ou alterada provoca nova busca a partir do último cursor íntegro. A API pode mudar entre consultas. Se faltarem IDs únicos, o sistema interrompe a análise.
-- **Configurações avançadas** permite escolher títulos e resumos, fluxo para citações, tempo de Markov, semente, palavras por grupo e termos excluídos. O sistema usa a componente gigante, contagem automática, 100 execuções do Infomap, n-gramas de 1 a 3, limpeza de HTML, remoção de stopwords e lematização.
+- **Configurações avançadas** permite escolher títulos e resumos, fluxo para citações, tempo de Markov, semente, palavras por grupo e termos excluídos. O sistema usa a componente gigante nas buscas comuns e todos os componentes conectados nas buscas de citantes, contagem automática, 100 execuções do Infomap, n-gramas de 1 a 3, limpeza de HTML, remoção de stopwords e lematização.
 - As configurações ficam ocultas após o início da coleta. Para analisar outra comunidade separadamente, abra sua linha e escolha a reclusterização. A análise de arquivo local continua disponível em **Coletas e análises** depois da importação.
 - **Comunidades** lista os grupos por tamanho. Escolha um para ver trabalhos ordenados por citações, consultar resumos, destacar os nós ou exportar o grupo. No destaque, as demais comunidades são reunidas visualmente. Os rótulos originais continuam na coleta. A visualização leve omite resumos. Para analisar novamente o corpus completo com resumos, use a entrada do histórico.
 
@@ -62,7 +64,7 @@ As duas modalidades gravam as contagens por grupo em SQLite para reutilização.
 | XLSX | Resumo e uma aba por comunidade. Para milhares de grupos ou textos maiores que o limite de célula do Excel, prefira JSON ou CSV |
 | TXT | Título e resumo por linha, separados por barra vertical |
 | SQLite | Corpus, seleção, arestas e frequências para auditoria |
-| JSONL | Páginas do corpus de origem com os campos selecionados da API, inclusive para uma sub-rede |
+| JSONL | Artigos do corpus coletado com metadados disponíveis, inclusive para uma sub-rede |
 | PNG | Imagem do Helios pelo botão na visualização |
 
 ## Operação e privacidade

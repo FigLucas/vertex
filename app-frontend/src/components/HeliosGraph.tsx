@@ -2,6 +2,8 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import type { FilterRule, Helios } from 'helios-web';
 import type { NodeColorMapping } from '../lib/nodeAttributes';
+import { citationRoleStyles, citationTargetIndex, matchingTargetValues } from '../lib/citationDisplay';
+import type { TargetIndex, TargetMode } from '../lib/citationDisplay';
 import { networkSourceName } from '../types/network';
 import type { NetworkSource, NetworkStats, SearchProgress } from '../types/network';
 import { articleFromNode, doiUrl, openAlexWorkId, safeWebUrl } from '../lib/articleDetails';
@@ -40,6 +42,31 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
   const [nodeAttribute, setNodeAttribute] = useState('$index');
   const [nodeColors, setNodeColors] = useState<NodeColorMapping | null>(null);
   const [attributeError, setAttributeError] = useState('');
+  const [targetIndex, setTargetIndex] = useState<TargetIndex | null>(null);
+  const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
+  const [targetMode, setTargetMode] = useState<TargetMode>('any');
+  const [hasRoles, setHasRoles] = useState(false);
+  const analysisRules = useRef<FilterRule[]>([]);
+  const targetRules = useRef<FilterRule[]>([]);
+
+  function updateFilters() {
+    if (!view.current) return;
+    const rules = [...analysisRules.current, ...targetRules.current];
+    if (rules.length) view.current.behavior.filters.replaceRules({ nodeRules: rules, scope: 'render' });
+    else view.current.behavior.filters.clear();
+  }
+  function applyTargetSelection(selected: string[], mode: TargetMode) {
+    setSelectedTargets(selected);
+    setTargetMode(mode);
+    if (!targetIndex || !selected.length) targetRules.current = [];
+    else {
+      const matches = matchingTargetValues(targetIndex, selected, mode);
+      targetRules.current = [{type: 'categorical', attribute: targetIndex.attribute,
+        values: matches.values.length ? matches.values : ['__VERTEX_SEM_CORRESPONDENCIA__']}];
+    }
+    updateFilters();
+  }
+  const targetMatches = targetIndex && selectedTargets.length ? matchingTargetValues(targetIndex, selectedTargets, targetMode) : null;
   const [edgeColorMode, setEdgeColorMode] = useState<'nodes' | 'fixed'>('nodes');
   const [fixedEdgeColor, setFixedEdgeColor] = useState('#64b5ff');
   const [edgeWidth, setEdgeWidth] = useState(1);
@@ -47,9 +74,8 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
 
   useImperativeHandle(ref, () => ({
     applyFilters(rules) {
-      if (!view.current) return;
-      if (rules.length) view.current.behavior.filters.replaceRules({ nodeRules: rules, scope: 'render' });
-      else view.current.behavior.filters.clear();
+      analysisRules.current = rules;
+      updateFilters();
     },
     async exportNetwork() {
       if (!view.current?.network) throw new Error('A rede ainda não está disponível.');
@@ -121,7 +147,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
       view.current.behavior.mappers.setChannelConfig('node', 'color', mapping.config);
       view.current.behavior.legends.legends({
         enabled: attribute !== '$index',
-        titles: { nodeColor: attribute },
+        titles: { nodeColor: attribute === 'ComunidadeInfomap' ? 'Clusters (Infomap)' : attribute },
       });
       setNodeAttribute(attribute);
       setNodeColors(mapping);
@@ -204,6 +230,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
               minDisplacementRatio: .0005,
             },
             transparencyModeEdges: 'weighted',
+            nodeOutlineUseAttributes: true,
             theme: 'dark',
             background: [0, 0, 0, 0],
             clearColor: [0, 0, 0, 0],
@@ -259,8 +286,20 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
           }
         });
 
-        // Keep uniform node sizes for both imported files and the Helios demo.
-        instance.behavior.mappers.setChannelConfig('node', 'size', { type: 'constant', value: 8 });
+        const targetOptions = citationTargetIndex(network);
+        const roleStyles = citationRoleStyles(network);
+        setTargetIndex(targetOptions);
+        setSelectedTargets([]);
+        setTargetMode('any');
+        setHasRoles(Boolean(roleStyles));
+        analysisRules.current = [];
+        targetRules.current = [];
+        instance.behavior.mappers.setChannelConfig('node', 'size', roleStyles?.size ?? { type: 'constant', value: 8 });
+        if (roleStyles) {
+          instance.behavior.appearance.appearance({ nodeOutlineWidthScale: 1 });
+          instance.behavior.mappers.setChannelConfig('node', 'outline', roleStyles.outline);
+          instance.behavior.mappers.setChannelConfig('node', 'outlineColor', { type: 'constant', value: '#ffffff' });
+        }
         instance.behavior.labels.labels({ enabled: false, source: 'label' });
         instance.cameraControls({ autoFit: true, animation: false, orbit: false });
         instance.frameNetwork({ animate: false });
@@ -269,14 +308,14 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
         );
         colorMappingFor.current = (attribute) => getNodeColorMapping(network, attribute, palette);
         const attributes = getNodeAttributes(network);
-        let initialAttribute = attributes.includes('PapelNaRede') ? 'PapelNaRede' : attributes.includes('AlvosCitados') ? 'AlvosCitados' : attributes.includes('ClusterName') ? 'ClusterName' : '$index';
+        let initialAttribute = attributes.includes('ComunidadeInfomap') && roleStyles ? 'ComunidadeInfomap' : attributes.includes('PapelNaRede') ? 'PapelNaRede' : attributes.includes('AlvosCitados') ? 'AlvosCitados' : attributes.includes('ClusterName') ? 'ClusterName' : '$index';
         let mapping; try {mapping = colorMappingFor.current(initialAttribute)} catch {initialAttribute=attributes.includes('ClusterIndex')?'ClusterIndex':'$index';mapping=colorMappingFor.current(initialAttribute)}
         setNodeAttributes(attributes);
         setNodeAttribute(initialAttribute);
         setNodeColors(mapping);
         instance.behavior.mappers.setChannelConfig('node', 'color', mapping.config);
         instance.behavior.legends.legends({
-          enabled: initialAttribute !== '$index', titles: { nodeColor: initialAttribute },
+          enabled: initialAttribute !== '$index', titles: { nodeColor: initialAttribute === 'ComunidadeInfomap' ? 'Clusters (Infomap)' : initialAttribute },
         });
         view.current = instance;
         onReady({ nodeCount: network.nodeCount, edgeCount: network.edgeCount, search: searchResult?.summary });
@@ -314,10 +353,11 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
         aria-describedby="network-description"
       />
       <p id="network-description" className="sr-only">
-        {source.kind === 'search' ? 'Rede de artigos do OpenAlex conectados e agrupados pelo modelo.' : source.kind === 'cluster' ? 'Rede clusterizada recebida pela API.' : source.kind === 'file' ? 'Rede importada do arquivo selecionado.' : 'Exemplo oficial de rede small-world.'} Os nós têm tamanho uniforme. Arraste para girar a rede em três dimensões,
+        {source.kind === 'search' ? 'Rede de artigos do OpenAlex conectados e agrupados pelo modelo.' : source.kind === 'cluster' ? 'Rede clusterizada recebida pela API.' : source.kind === 'file' ? 'Rede importada do arquivo selecionado.' : 'Exemplo oficial de rede small-world.'} {hasRoles ? 'Os trabalhos selecionados têm nós maiores com contorno claro; os citantes têm nós menores.' : 'Os nós têm tamanho uniforme.'} Arraste para girar a rede em três dimensões,
         use Shift e arraste para deslocar, e use a roda do mouse ou dois dedos para ampliar. Clique em um nó para ver os detalhes do artigo.
       </p>
       {ready && !article && <p className="article-hint">Clique em um artigo para ver os detalhes.</p>}
+      {targetMatches && targetMatches.count === 0 && <p className="citation-empty-notice" role="status">{targetMode === 'common' && selectedTargets.length < 2 ? 'Selecione pelo menos dois autores ou instituições para ver trabalhos em conjunto.' : 'Nenhum artigo corresponde à seleção nesta rede.'}</p>}
       {article && <aside className="article-details" aria-label="Detalhes do artigo">
         <button className="article-details-close" type="button" onClick={() => { setArticle(null); setArticleLoading(false); setArticleError(''); }} aria-label="Fechar detalhes">×</button>
         <h2>Detalhes do artigo</h2>
@@ -332,7 +372,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
         {openAlexWorkId(article.id) && <p><a href={`https://openalex.org/${openAlexWorkId(article.id)}`} target="_blank" rel="noopener noreferrer">Ver registro no OpenAlex ↗</a></p>}
         <h4>Resumo</h4><p className="article-abstract">{article.abstract || (articleLoading ? 'Buscando…' : 'Resumo não disponível.')}</p>
       </aside>}
-      <details className="edge-controls" open={nodeAttribute === 'PapelNaRede' || nodeAttribute === 'AlvosCitados' || undefined}>
+      <details className="edge-controls" open={hasRoles || undefined}>
         <summary>Aparência</summary>
         <fieldset disabled={!ready}>
           <legend>Visualização</legend>
@@ -351,16 +391,44 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
             Atributo dos nós
             <select id="node-attribute" value={nodeAttribute} onChange={(event) => applyNodeAttribute(event.target.value)}>
               <option value="$index">Índice (padrão Helios)</option>
-              {nodeAttributes.map((attribute) => <option key={attribute} value={attribute}>{attribute === 'PapelNaRede' ? 'Papel na rede (citado ou citante)' : attribute === 'AlvosCitados' ? 'Autores/instituições relacionados' : attribute === 'ClusterName' ? 'Comunidade (Infomap)' : attribute}</option>)}
+              {nodeAttributes.map((attribute) => <option key={attribute} value={attribute}>{attribute === 'PapelNaRede' ? 'Papel na rede (citado ou citante)' : attribute === 'AlvosCitados' ? 'Autores/instituições relacionados' : attribute === 'ComunidadeInfomap' ? 'Cluster (Infomap)' : attribute === 'ClusterName' ? 'Nome do cluster' : attribute}</option>)}
             </select>
           </label>
+          {hasRoles && <div className="citation-role-legend" aria-label="Legenda do papel dos artigos">
+            <strong>Papel do artigo</strong>
+            <span><i className="citation-role-source" aria-hidden="true" /> Trabalho selecionado (também pode ser citante)</span>
+            <span><i className="citation-role-citer" aria-hidden="true" /> Artigo citante</span>
+          </div>}
+          {!!targetIndex?.targets.length && <div className="citation-target-filter">
+            <strong>Mostrar artigos relacionados a</strong>
+            <div className="citation-target-options" role="group" aria-label="Autores ou instituições selecionados">
+              {targetIndex.targets.map(target => <label key={target.id} className="citation-target-option">
+                <input type="checkbox" checked={selectedTargets.includes(target.id)} onChange={(event) => {
+                  const next = event.target.checked ? [...selectedTargets, target.id] : selectedTargets.filter(id => id !== target.id);
+                  applyTargetSelection(next, targetMode);
+                }} /> <span>{target.label}</span>
+              </label>)}
+            </div>
+            <label htmlFor="citation-target-mode">Combinar selecionados
+              <select id="citation-target-mode" value={targetMode} onChange={(event) => applyTargetSelection(selectedTargets, event.target.value as TargetMode)}>
+                <option value="any">Qualquer um dos selecionados</option>
+                <option value="all">Todos os selecionados</option>
+                <option value="common" disabled={!targetIndex.supportsCommon}>Trabalhos em conjunto e seus citantes</option>
+              </select>
+            </label>
+            {!targetIndex.supportsCommon && <p className="attribute-description">Gere a rede novamente para identificar trabalhos em conjunto.</p>}
+            {targetMatches && <p className="attribute-description" role="status">{targetMode === 'common' && selectedTargets.length < 2
+              ? 'Selecione pelo menos dois autores ou instituições para ver trabalhos em conjunto.'
+              : `${targetMatches.count.toLocaleString('pt-BR')} artigos correspondem à seleção na rede completa.`}</p>}
+            <p className="attribute-description">Em “todos”, cada artigo pode estar relacionado a trabalhos diferentes. Em “trabalhos em conjunto”, ele deve ser um trabalho comum ou citá-lo. Os clusters e contagens da legenda são calculados na rede completa.</p>
+          </div>}
           {nodeAttribute === 'PapelNaRede' && <p className="attribute-description">Os trabalhos dos autores ou instituições selecionados aparecem em dourado; os artigos citantes, em azul. Roxo indica trabalhos que são citados e também citantes.</p>}
-          {nodeAttribute === 'AlvosCitados' && <p className="attribute-description">Cada cor identifica os alvos associados; combinações indicam trabalhos relacionados a mais de um alvo. A identificação depende dos metadados do OpenAlex. Para ver comunidades, selecione Comunidade (Infomap).</p>}
+          {nodeAttribute === 'AlvosCitados' && <p className="attribute-description">Cada cor identifica os alvos associados; combinações indicam trabalhos relacionados a mais de um alvo. A identificação depende dos metadados do OpenAlex. Para ver comunidades, selecione Cluster (Infomap).</p>}
           {attributeError && <p className="attribute-error" role="alert">{attributeError}</p>}
           <div className="attribute-description" role="status">
             {nodeColors?.range
               ? nodeAttribute === '$index' ? 'Cores pelo índice dos nós.' : 'Escala contínua: valores próximos recebem cores próximas.'
-              : nodeColors && `${nodeColors.groupCount.toLocaleString('pt-BR')} grupos por ${nodeAttribute}.`}
+              : nodeColors && `${nodeColors.groupCount.toLocaleString('pt-BR')} grupos por ${nodeAttribute === 'ComunidadeInfomap' ? 'cluster do Infomap' : nodeAttribute}.`}
           </div>
           {!!nodeColors?.groups.length && (
             <>

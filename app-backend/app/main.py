@@ -68,6 +68,7 @@ def cluster_network(request: ClusterRequest) -> NetworkData:
             detail="O modelo está indisponível. Verifique os recursos NLTK no backend.",
         ) from error
     result["markov_time"] = request.markov_time
+    result.vs["ComunidadeInfomap"] = [f"{index} · {name}" for index, name in zip(result.vs["ClusterIndex"], result.vs["ClusterName"])]
     return graph_to_network(result)
 
 

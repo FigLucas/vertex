@@ -1,10 +1,11 @@
-FROM node:22-bookworm-slim AS build
+FROM node:22-bookworm-slim AS dependencies
 
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY app-frontend/package.json ./app-frontend/package.json
 RUN npm ci --no-audit --no-fund
 
+FROM dependencies AS build
 COPY app-frontend ./app-frontend
 RUN npm run build
 

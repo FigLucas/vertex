@@ -1,0 +1,47 @@
+# Ambiente de desenvolvimento isolado: não altera a instalação normal.
+name: vertex-dev
+
+services:
+  backend:
+    image: vertex-dev/backend:local
+    build:
+      context: .
+      dockerfile: app-backend/Dockerfile
+      args:
+        VERTEX_ENABLE_SEMANTIC: ${VERTEX_ENABLE_SEMANTIC:-0}
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/app"]
+    environment:
+      OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
+      VH_DATA: /app/collections
+      HF_HOME: /app/collections/huggingface
+    volumes:
+      - ./app-backend/app:/app/app:ro
+      - vertex-dev-data:/app/collections
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  frontend:
+    image: vertex-dev/frontend:local
+    build:
+      context: .
+      dockerfile: app-frontend/Dockerfile
+      target: dependencies
+    working_dir: /app/app-frontend
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+    environment:
+      VERTEX_DEV_API_URL: http://backend:8000
+      VERTEX_VITE_CACHE_DIR: /tmp/vertex-vite-cache
+    volumes:
+      - ./app-frontend:/app/app-frontend:ro
+    ports:
+      - "127.0.0.1:${VERTEX_DEV_PORT:-8084}:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  vertex-dev-data:

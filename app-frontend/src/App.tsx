@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import Research from "./components/Research";
 import type { SearchCriteria } from "./types/network";
 import Header from "./components/Header";
+import OpenAlexBalance from "./components/OpenAlexBalance";
 import NetworkPanel from "./components/NetworkPanel";
 import NetworkSearch from "./components/NetworkSearch";
 import type { NetworkSource, NetworkStats } from "./types/network";
@@ -16,6 +17,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [panel, open] = useState(false);
   const [draft, prepare] = useState<SearchCriteria | null>(null);
+  const [draftName, setDraftName] = useState("");
   const [original, remember] = useState<File | null>(null);
 
   const busy = useRef(false);
@@ -54,14 +56,12 @@ export default function App() {
         <NetworkSearch
           busy={status === "loading"}
           onGenerate={(criteria, name) => {
-            if (criteria.cited_author_id || criteria.cited_author_ids?.length || criteria.cited_institution_ids?.length) {
-              loadNetwork({ kind: "search", criteria, name });
-            } else {
-              prepare(criteria);
-              open(true);
-            }
+            setDraftName(name);
+            prepare(criteria);
+            open(true);
           }}
         />
+        <OpenAlexBalance status={status} />
         <NetworkPanel
           key={attempt}
           status={status}
@@ -96,6 +96,7 @@ export default function App() {
       {panel && (
         <Research
           draft={draft}
+          draftName={draftName}
           original={original}
           analyzed={(file) => {
             open(false);

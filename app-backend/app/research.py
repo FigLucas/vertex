@@ -56,7 +56,7 @@ def clean_text(s):
 
 def build(db, pages, similarity=False):
     db.execute(
-        "CREATE TABLE papers(id TEXT PRIMARY KEY,title,abstract,doi,year,citations,topic,authors,institutions)"
+        "CREATE TABLE papers(id TEXT PRIMARY KEY,title,abstract,doi,year,citations,topic,authors,institutions,PapelNaRede,AlvosCitados,AlvosCitadosDetalhes,FiltroAlvos)"
     )
 
     def rows():
@@ -88,10 +88,14 @@ def build(db, pages, similarity=False):
                                 if i.get("display_name")
                             )
                         ),
+                        w.get("PapelNaRede"),
+                        w.get("AlvosCitados"),
+                        w.get("AlvosCitadosDetalhes"),
+                        w.get("FiltroAlvos"),
                     )
 
     for batch in batched(rows(), 1000):
-        db.executemany("INSERT OR IGNORE INTO papers VALUES(?,?,?,?,?,?,?,?,?)", batch)
+        db.executemany("INSERT OR IGNORE INTO papers VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", batch)
     if similarity:
         db.commit()
         return None

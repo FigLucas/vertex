@@ -40,6 +40,7 @@ type Job = {
   isolates: number;
   edges: number;
   usage?: { requests: number };
+  cited_target_labels?: string[];
 };
 type Group = { index: number; size: number; name: string };
 type Paper = {
@@ -60,12 +61,13 @@ function session() {
   }
   return id;
 }
-const title = (s: SearchCriteria) =>
-  [s.network_type==="similarity"?(s.similarity_method==="specter"?"SPECTER":"TF-IDF"):"Citações",s.query,s.author_ids,s.institution_ids,s.country_codes,s.address,(s.year_from||s.year_to)?(s.year_from??"…")+"–"+(s.year_to??"…"):""].flat().filter(Boolean).join(" · ");
+const title = (s: SearchCriteria, targets?: string[]) =>
+  [s.cited_institution_ids?.length ? "Quem cita instituições" : (s.cited_author_id || s.cited_author_ids?.length) ? "Quem cita autores" : "", targets?.length ? targets : (s.cited_author_ids || s.cited_author_id || s.cited_institution_ids),s.network_type==="similarity"?(s.similarity_method==="specter"?"SPECTER":"TF-IDF"):"Citações",s.query,s.author_ids,s.institution_ids,s.country_codes,s.address,(s.year_from||s.year_to)?(s.year_from??"…")+"–"+(s.year_to??"…"):""].flat().filter(Boolean).join(" · ");
 
 const working = (j: Job) => ["running", "queued"].includes(j.status);
 export default function Research({
   draft,
+  draftName,
   original,
   analyzed,
   close,
@@ -73,6 +75,7 @@ export default function Research({
 
 }: {
   draft: SearchCriteria | null;
+  draftName: string;
   original: File | null;
   analyzed: (f: File) => void;
   close: () => void;
@@ -99,6 +102,7 @@ export default function Research({
   const similar=criteria?.network_type==="similarity";
   const semantic=criteria?.similarity_method==="specter";
   const personal = Boolean(keys[keyIndex]?.trim());
+  const citing = Boolean(criteria?.cited_author_id || criteria?.cited_author_ids?.length || criteria?.cited_institution_ids?.length);
   const configuring = !id && !jobs.some(working) && Boolean(draft || original);
   async function request(
     path: string,
@@ -205,7 +209,7 @@ export default function Research({
       if (highlight) {
         const g = JSON.parse(await (data as Blob).text());
         for (const n of g.nodes)
-          if (n.ClusterIndex !== c) n.ClusterName = "Outras comunidades";
+          if (n.ClusterIndex !== c) { n.ClusterName = "Outras comunidades"; n.ComunidadeInfomap = "Outras comunidades"; }
         data = JSON.stringify(g);
       }
       view(
@@ -286,7 +290,7 @@ export default function Research({
                 onClick={() => choose(j)}
               >
                 {j.subset ? "Sub-rede · " : ""}
-                {title(j.search)}
+                {title(j.search, j.cited_target_labels)}
                 <small>
                   {new Date(j.created).toLocaleString("pt-BR")} · {j.stage} ·{" "}
                   {j.collected}/{j.total} · t = {j.settings.markov} ·{" "}
@@ -300,15 +304,15 @@ export default function Research({
             {err && <p role="alert">{err}</p>}
             <h2>
               {job
-                ? title(job.search)
+                ? title(job.search, job.cited_target_labels)
                 : draft
-                  ? title(draft)
+                  ? draftName || title(draft)
                   : "Configurações e histórico"}
             </h2>
             {job && (
               <>
                 <p>
-                  {job.stage} · {job.collected} de {job.total} trabalhos ·{" "}
+                  {job.stage} · {job.total > 0 ? `${job.collected} de ${job.total} trabalhos` : `${job.collected} trabalhos nesta etapa · total ainda desconhecido`} ·{" "}
                   {job.pages} {job.pages===1?"página":"páginas"}
                   {job.usage?.requests != null &&
                     " · " +
@@ -318,7 +322,7 @@ export default function Research({
                 <progress
                   max={job.stage === "Tokenização" ? job.n : job.total || 1}
                   value={
-                    job.stage === "Tokenização" ? job.processed : job.collected
+                    job.stage === "Tokenização" ? job.processed : job.total > 0 ? job.collected : undefined
                   }
                 />
                 {job.error && <p role="alert">{job.error}</p>}
@@ -404,7 +408,7 @@ export default function Research({
                 }
                 budget(info.join("\n"));
               })}
-                {draft && personal && button("Estimar custo (1 consulta)", async () => {
+                {draft && personal && !citing && button("Estimar custo (1 consulta)", async () => {
                   const x = await (
                     await request("/collections/estimate", draft)
                   ).json();
@@ -420,6 +424,7 @@ export default function Research({
               {balance && <p role="status" style={{whiteSpace:"pre-line"}}>{balance}</p>}
               </fieldset>
             </details>}
+            {configuring && citing && <p>Coleta persistente: busca os trabalhos citados e seus citantes em lotes retomáveis. O custo total não pode ser estimado com precisão antes da coleta.</p>}
             {configuring && <details open>
               <summary>Configurações avançadas</summary>
               <div className="vh-grid">
@@ -501,8 +506,7 @@ export default function Research({
                   (k) => button(k.toUpperCase(), () => file(k)),
                 )}
                 <p>
-                  JSONL contém a coleta original. SQLite inclui o corpus e as
-                  frequências. PNG fica na visualização.
+                  JSONL contém os artigos coletados. SQLite inclui o corpus, as frequências e os dados disponíveis dos alvos citados. PNG fica na visualização.
                 </p>
                 <h3>Comunidades</h3>
                 <input

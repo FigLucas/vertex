@@ -74,6 +74,24 @@ docker compose down
 
 Após modificar a chave, recrie o serviço com `docker compose up -d --force-recreate backend`, acrescentando o mesmo `--env-file` quando necessário. `restart` sozinho não atualiza as variáveis do contêiner. Após alterar código, execute novamente `up --build -d`.
 
+## Desenvolvimento com atualização automática
+
+Para desenvolver sem reconstruir as imagens após cada alteração de código, use o Compose de desenvolvimento:
+
+```sh
+docker compose -f docker-compose.dev.yaml up -d --build
+```
+
+Acesse `http://localhost:8084`. As alterações nos arquivos do frontend atualizam a página pelo Vite, e as do backend reiniciam automaticamente a API. A primeira inicialização constrói as imagens; depois, com os contêineres ativos, basta salvar os arquivos. Caso a chave esteja em `app-backend/.env`, acrescente `--env-file app-backend/.env` ao comando. A porta pode ser alterada com `VERTEX_DEV_PORT`.
+
+O ambiente usa uma coleção separada da instalação normal. Para iniciá-lo novamente sem reconstruir, execute `docker compose -f docker-compose.dev.yaml up -d`. Refaça o build quando mudarem as dependências ou os Dockerfiles. Se alterar o `.env`, recrie os serviços com `docker compose -f docker-compose.dev.yaml up -d --force-recreate` para carregar as variáveis novas.
+
+Para parar os contêineres sem apagar as coletas de desenvolvimento:
+
+```sh
+docker compose -f docker-compose.dev.yaml down
+```
+
 ## Publicar imagens e instalar em outro computador
 
 Use um registro privado próprio ao distribuir imagens. O workflow de publicação herdado identifica o repositório atual e é acionado manualmente ou por uma tag de versão.

@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import Annotated, Literal, Any, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
 
 from .block_similarity import similarity_graph
+from .citing_collection import acquire_citing, citing_search
 from .exports import export, records
 from .networks import NetworkData, graph_to_network, network_to_graph
 from .openalex import (
@@ -179,7 +180,10 @@ def worker(d, api, event):
     try:
         update(status="running", stage="Verificação", error="", processed=0)
         s = Settings(**state["settings"])
-        asyncio.run(acquire(d, state, api, update, event))
+        if citing_search(SearchRequest(**state["search"])):
+            asyncio.run(acquire_citing(d, state, key(api), update, event, iter_work_pages, put, digest))
+        else:
+            asyncio.run(acquire(d, state, api, update, event))
         entries = json.loads((d / "checkpoint.json").read_text())
         files = [d / f"{i:07}.jsonl" for i in range(len(entries))]
         if not state["collected"]:
@@ -296,7 +300,7 @@ def submit(d, state, s, api):
             raise HTTPException(409, "A coleta já está em execução.")
         # Apply the same policy to new, resumed and derived collections.
         s = s.model_copy(update=dict(
-            component="giant", storage="auto", trials=100, ngrams=3,
+            component="connected" if citing_search(SearchRequest(**state["search"])) else "giant", storage="auto", trials=100, ngrams=3,
             clean=True, stop=True, lemma=True,
         ))
         if state["search"]["network_type"] == "similarity":
@@ -317,22 +321,33 @@ def personal_key(k: str | None) -> str:
     return key(k.strip())
 
 
-@router.get("/openalex/usage")
-async def usage(k: Key = None):
-    async with openalex_client(personal_key(k)) as client:
+async def read_balance(api_key: str) -> JSONResponse:
+    async with openalex_client(api_key) as client:
         res = await fetch_openalex(client, "rate-limit", {})
         check_openalex_response(res)
-        data = res.json()["rate_limit"]
-        return {
-            name: data.get(name)
-            for name in ("daily_budget_usd", "daily_used_usd", "daily_remaining_usd")
-        }
+        try:
+            data = res.json()["rate_limit"]
+            result = {name: data.get(name) for name in ("daily_budget_usd", "daily_used_usd", "daily_remaining_usd", "resets_at")}
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise HTTPException(502, "O OpenAlex retornou dados de saldo inválidos.") from error
+        return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/openalex/usage")
+async def usage(k: Key = None):
+    return await read_balance(personal_key(k))
+
+
+@router.get("/openalex/server-usage")
+async def server_usage():
+    # Exibe apenas o saldo agregado, sem enviar a chave do servidor ao navegador.
+    return await read_balance(key(None))
 
 
 @router.post("/collections/estimate")
 async def estimate(search: SearchRequest, k: Key = None):
-    if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
-        raise HTTPException(422, "A coleta persistente de artigos citantes ainda não está disponível; use a busca de citantes na tela principal.")
+    if citing_search(search):
+        raise HTTPException(422, "A estimativa de citantes exige coletar os trabalhos citados e consultar vários lotes; não há estimativa precisa prévia.")
     async for page in iter_work_pages(search, personal_key(k)):
         if isinstance(page, OpenAlexWait):
             raise HTTPException(429, "Aguarde antes de estimar.")
@@ -357,8 +372,6 @@ def history(root: Root):
 
 @router.post("/collections")
 def create(root: Root, search: SearchRequest, settings: Settings, k: Key = None):
-    if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
-        raise HTTPException(422, "A coleta persistente de artigos citantes ainda não está disponível; use a busca de citantes na tela principal.")
     api = key(k)
     if search.network_type == "similarity" and search.similarity_method == "specter":
         from importlib.util import find_spec
@@ -430,6 +443,16 @@ def run(
                     os.link(p, child / p.name)
                 except OSError:
                     shutil.copyfile(p, child / p.name)
+            def link_or_copy(source, destination):
+                try:
+                    os.link(source, destination)
+                    return destination
+                except OSError:
+                    return shutil.copy2(source, destination)
+            for folder_name in ("source-pages", "citing-pages"):
+                source_folder = d / folder_name
+                if source_folder.exists():
+                    shutil.copytree(source_folder, child / folder_name, copy_function=link_or_copy)
             if ids is not None:
                 put(child / "subset.json", ids)
                 state["subset"] = f"{d.name} / {cluster}"
@@ -548,6 +571,7 @@ def imported(network: NetworkData, settings: Settings) -> NetworkData:
                 indices = [membership[str(k)] for k in graph.vs["id"]]
                 graph.vs["ClusterIndex"] = indices
                 graph.vs["ClusterName"] = [names[c]["name"] for c in indices]
+                graph.vs["ComunidadeInfomap"] = [f"{c} · {names[c]['name']}" for c in indices]
                 return graph_to_network(graph)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
