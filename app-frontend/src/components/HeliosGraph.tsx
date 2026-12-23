@@ -170,7 +170,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
           return;
         }
         try {
-          retainLargestConnectedComponent(network,source.kind==='file'?source.mode:'giant');
+          retainLargestConnectedComponent(network, source.kind === 'file' ? source.mode : source.kind === 'search' && (source.criteria.cited_author_id || source.criteria.cited_author_ids?.length || source.criteria.cited_institution_ids?.length) ? 'connected' : 'giant');
         } catch (error) {
           network.dispose();
           throw error;
@@ -269,7 +269,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
         );
         colorMappingFor.current = (attribute) => getNodeColorMapping(network, attribute, palette);
         const attributes = getNodeAttributes(network);
-        let initialAttribute = attributes.includes('ClusterName') ? 'ClusterName' : '$index';
+        let initialAttribute = attributes.includes('PapelNaRede') ? 'PapelNaRede' : attributes.includes('AlvosCitados') ? 'AlvosCitados' : attributes.includes('ClusterName') ? 'ClusterName' : '$index';
         let mapping; try {mapping = colorMappingFor.current(initialAttribute)} catch {initialAttribute=attributes.includes('ClusterIndex')?'ClusterIndex':'$index';mapping=colorMappingFor.current(initialAttribute)}
         setNodeAttributes(attributes);
         setNodeAttribute(initialAttribute);
@@ -324,13 +324,15 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
         <h3>{article.title || 'Título indisponível'}</h3>
         {articleLoading && <p role="status">Buscando detalhes no OpenAlex…</p>}
         {articleError && <p role="status">{articleError}</p>}
+        {article.networkRole && <p><strong>Papel na rede:</strong> {article.networkRole}</p>}
+        {article.citationTargets && <p><strong>Autores/instituições relacionados:</strong> {article.citationTargets}</p>}
         <p><strong>DOI:</strong> {article.doi || 'Não disponível'}</p>
         {doiUrl(article.doi) && <p><a href={doiUrl(article.doi)!} target="_blank" rel="noopener noreferrer">Abrir artigo pelo DOI ↗</a></p>}
         {safeWebUrl(article.landingPage) && <p><a href={safeWebUrl(article.landingPage)!} target="_blank" rel="noopener noreferrer">Abrir página do artigo ↗</a></p>}
         {openAlexWorkId(article.id) && <p><a href={`https://openalex.org/${openAlexWorkId(article.id)}`} target="_blank" rel="noopener noreferrer">Ver registro no OpenAlex ↗</a></p>}
         <h4>Resumo</h4><p className="article-abstract">{article.abstract || (articleLoading ? 'Buscando…' : 'Resumo não disponível.')}</p>
       </aside>}
-      <details className="edge-controls">
+      <details className="edge-controls" open={nodeAttribute === 'PapelNaRede' || nodeAttribute === 'AlvosCitados' || undefined}>
         <summary>Aparência</summary>
         <fieldset disabled={!ready}>
           <legend>Visualização</legend>
@@ -349,9 +351,11 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
             Atributo dos nós
             <select id="node-attribute" value={nodeAttribute} onChange={(event) => applyNodeAttribute(event.target.value)}>
               <option value="$index">Índice (padrão Helios)</option>
-              {nodeAttributes.map((attribute) => <option key={attribute} value={attribute}>{attribute}</option>)}
+              {nodeAttributes.map((attribute) => <option key={attribute} value={attribute}>{attribute === 'PapelNaRede' ? 'Papel na rede (citado ou citante)' : attribute === 'AlvosCitados' ? 'Autores/instituições relacionados' : attribute === 'ClusterName' ? 'Comunidade (Infomap)' : attribute}</option>)}
             </select>
           </label>
+          {nodeAttribute === 'PapelNaRede' && <p className="attribute-description">Os trabalhos dos autores ou instituições selecionados aparecem em dourado; os artigos citantes, em azul. Roxo indica trabalhos que são citados e também citantes.</p>}
+          {nodeAttribute === 'AlvosCitados' && <p className="attribute-description">Cada cor identifica os alvos associados; combinações indicam trabalhos relacionados a mais de um alvo. A identificação depende dos metadados do OpenAlex. Para ver comunidades, selecione Comunidade (Infomap).</p>}
           {attributeError && <p className="attribute-error" role="alert">{attributeError}</p>}
           <div className="attribute-description" role="status">
             {nodeColors?.range

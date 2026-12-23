@@ -52,15 +52,17 @@ export function getNodeColorMapping(network: HeliosNetwork, attribute: string, p
     // Match Helios's categorical palette capacity. This also keeps unique
     // identifier attributes (e.g. 10k labels) from creating huge color maps.
     const visibleGroups = activeGroups.slice(0, palette.length);
+    const roleColors: Record<string, string> = { 'Trabalho citado': '#ffbe55', 'Artigo citante': '#52aaff', 'Citado e citante': '#db8cff' };
+    const colors = visibleGroups.map((group, index) => attribute === 'PapelNaRede' ? roleColors[group.label] || palette[index] : palette[index]);
     const groups = visibleGroups.map((group, index) => ({
-      label: group.label || 'Sem valor', count: group.count, color: palette[index],
+      label: group.label || 'Sem valor', count: group.count, color: colors[index],
     }));
     const otherCount = network.nodeCount - groups.reduce((total, group) => total + group.count, 0);
     if (otherCount > 0) groups.push({ label: 'Outros / sem valor', count: otherCount, color: '#9ca3af' });
     return {
       config: {
         type: 'categorical', attributes: attribute,
-        domain: visibleGroups.map((group) => group.id), range: visibleGroups.map((_, index) => palette[index]),
+        domain: visibleGroups.map((group) => group.id), range: colors,
         defaultValue: '#9ca3af',
         meta: { legendOthersLabel: 'Outros / sem valor' },
       },

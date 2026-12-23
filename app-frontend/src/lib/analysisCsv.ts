@@ -1,4 +1,4 @@
-export const ARTICLE_COLUMNS = ['id', 'title', 'doi', 'abstract', 'publication_year', 'authors', 'institutions', 'cited_by_count', 'ClusterName', 'degree', 'betweenness'];
+export const ARTICLE_COLUMNS = ['id', 'title', 'doi', 'abstract', 'publication_year', 'authors', 'institutions', 'PapelNaRede', 'AlvosCitados', 'cited_by_count', 'ClusterName', 'degree', 'betweenness'];
 
 export function analysisCsv(rows: Record<string, unknown>[], columns: string[]) {
   const cell = (value: unknown) => `"${String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""')}"`;

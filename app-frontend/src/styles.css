@@ -1412,3 +1412,12 @@ a {
 .analysis-fields { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
 .analysis-fields label { display: grid; gap: 0.25rem; }
 .analysis-fields input { width: 8rem; }
+
+.year-chart-description { color: #b5cbe0; font-size: .88rem; margin: .8rem 0; }
+.year-chart-list { display: grid; gap: .3rem; list-style: none; padding: .3rem; margin: .5rem 0; max-height: 330px; overflow-y: auto; }
+.year-chart-row { display: grid; grid-template-columns: 3.2rem minmax(3rem, 1fr) 3rem; align-items: center; gap: .8rem; width: 100%; padding: .45rem .6rem; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #eaf5ff; text-align: left; cursor: pointer; }
+.year-chart-row:hover, .year-chart-row:focus-visible { background: rgb(92 166 224 / 12%); border-color: rgb(151 202 255 / 38%); outline: none; }
+.year-chart-year { font-variant-numeric: tabular-nums; font-weight: 600; }
+.year-chart-track { display: block; height: .65rem; overflow: hidden; background: rgb(130 180 224 / 12%); border-radius: 999px; }
+.year-chart-bar { display: block; height: 100%; min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, #448fe0, #75e4df); }
+.year-chart-count { color: #c6dced; font-variant-numeric: tabular-nums; text-align: right; }

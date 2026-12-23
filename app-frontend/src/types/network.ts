@@ -22,6 +22,7 @@ export type SearchCriteria = {
   author_ids?: string[];
   cited_author_id?: string;
   cited_author_ids?: string[];
+  cited_institution_ids?: string[];
   institution_ids?: string[];
   country_codes?: string[];
   address?: string;

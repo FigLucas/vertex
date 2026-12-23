@@ -13,6 +13,7 @@ const searchModes = [
   { id: 'topic', label: 'Por tópico' },
   { id: 'author', label: 'Por autor' },
   { id: 'citing', label: 'Quem cita o autor' },
+  { id: 'citingInstitution', label: 'Quem cita a instituição' },
   { id: 'affiliation', label: 'Por afiliação' },
 ] as const;
 
@@ -22,6 +23,7 @@ type SearchDraft = {
   query: string;
   authors: EntityFieldValue;
   institutions: EntityFieldValue;
+  citedInstitutions: EntityFieldValue;
   selectedCountries: string[];
   address: string;
   networkType: 'citation' | 'similarity';
@@ -32,13 +34,13 @@ type SearchDraft = {
 };
 
 const emptyDraft: SearchDraft = {
-  query: '', authors: { input: '', selected: [] }, institutions: { input: '', selected: [] }, selectedCountries: [], address: '', networkType: 'citation', yearFrom: '', yearTo: '', markovTime: '1', similarityMethod: 'tfidf',
+  query: '', authors: { input: '', selected: [] }, institutions: { input: '', selected: [] }, citedInstitutions: { input: '', selected: [] }, selectedCountries: [], address: '', networkType: 'citation', yearFrom: '', yearTo: '', markovTime: '1', similarityMethod: 'tfidf',
 };
 
 export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) {
   const [mode, setMode] = useState<SearchMode>('topic');
-  const [drafts, setDrafts] = useState<Record<SearchMode, SearchDraft>>({ topic: emptyDraft, author: emptyDraft, citing: emptyDraft, affiliation: emptyDraft });
-  const { query, authors, institutions, selectedCountries, address, networkType, yearFrom, yearTo, markovTime, similarityMethod } = drafts[mode];
+  const [drafts, setDrafts] = useState<Record<SearchMode, SearchDraft>>({ topic: emptyDraft, author: emptyDraft, citing: emptyDraft, citingInstitution: emptyDraft, affiliation: emptyDraft });
+  const { query, authors, institutions, citedInstitutions, selectedCountries, address, networkType, yearFrom, yearTo, markovTime, similarityMethod } = drafts[mode];
 
   function updateDraft(changes: Partial<SearchDraft>) {
     setDrafts((current) => ({ ...current, [mode]: { ...current[mode], ...changes } }));
@@ -53,21 +55,23 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
     year_to: yearTo ? Number(yearTo) : undefined,
     author_ids: mode !== 'citing' && authors.selected.length ? authors.selected.map(({ id }) => id) : undefined,
     cited_author_ids: mode === 'citing' && authors.selected.length ? authors.selected.map(({ id }) => id) : undefined,
+    cited_institution_ids: mode === 'citingInstitution' && citedInstitutions.selected.length ? citedInstitutions.selected.map(({ id }) => id) : undefined,
     institution_ids: institutions.selected.length ? institutions.selected.map(({ id }) => id) : undefined,
     country_codes: selectedCountries.length ? selectedCountries : undefined,
     address: address.trim() || undefined,
   };
-  const pendingSelection = Boolean(authors.input.trim() || institutions.input.trim());
+  const pendingSelection = Boolean(authors.input.trim() || institutions.input.trim() || citedInstitutions.input.trim());
   const affiliationCriteria = [criteria.institution_ids, criteria.country_codes, criteria.address];
   const primaryFilled = mode === 'topic' ? Boolean(criteria.query)
     : mode === 'author' ? Boolean(criteria.author_ids)
     : mode === 'citing' ? Boolean(criteria.cited_author_ids)
+    : mode === 'citingInstitution' ? Boolean(criteria.cited_institution_ids)
     : affiliationCriteria.some(Boolean);
   const validYears = (!yearFrom || (Number(yearFrom) >= 1800 && Number(yearFrom) <= 2100)) && (!yearTo || (Number(yearTo) >= 1800 && Number(yearTo) <= 2100)) && (!yearFrom || !yearTo || Number(yearFrom) <= Number(yearTo));
   const validMarkov = markovTime.trim() !== '' && Number.isFinite(Number(markovTime)) && Number(markovTime) >= 0.01 && Number(markovTime) <= 100;
   const canGenerate = !busy && !pendingSelection && primaryFilled && validYears && validMarkov;
-  const hasDraft = Boolean(query || address || authors.input || institutions.input
-    || authors.selected.length || institutions.selected.length || selectedCountries.length || yearFrom || yearTo || networkType !== 'citation' || markovTime !== '1');
+  const hasDraft = Boolean(query || address || authors.input || institutions.input || citedInstitutions.input
+    || authors.selected.length || institutions.selected.length || citedInstitutions.selected.length || selectedCountries.length || yearFrom || yearTo || networkType !== 'citation' || markovTime !== '1');
   const optionalCount = [
     criteria.year_from, criteria.year_to, markovTime !== '1',
     mode !== 'topic' && criteria.query,
@@ -132,11 +136,12 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
           const name = [
             criteria.query,
             authors.selected.length > 1 ? `${authors.selected.length} autores` : authors.selected[0]?.display_name,
+            citedInstitutions.selected.length > 1 ? `${citedInstitutions.selected.length} instituições citadas` : citedInstitutions.selected[0]?.display_name,
             institutions.selected.length > 1 ? `${institutions.selected.length} instituições` : institutions.selected[0]?.display_name,
             selectedCountries.length > 1 ? `${selectedCountries.length} países` : countries.find(({ code }) => code === selectedCountries[0])?.name,
             criteria.address,
           ].filter(Boolean).join(' · ');
-          onGenerate(criteria, `${networkType === 'similarity' ? 'Similaridade textual' : 'Citações'} · ${mode === 'citing' ? 'Quem cita ' : ''}${name}`);
+          onGenerate(criteria, `${networkType === 'similarity' ? 'Similaridade textual' : 'Citações'} · ${mode === 'citing' || mode === 'citingInstitution' ? 'Quem cita ' : ''}${name}`);
         }}
       >
         <fieldset className="search-modes" disabled={busy}>
@@ -161,6 +166,12 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
         {(mode === 'author' || mode === 'citing') && (
           <fieldset className="search-primary-author" disabled={busy}>
             {authorField}
+          </fieldset>
+        )}
+        {mode === 'citingInstitution' && (
+          <fieldset className="search-primary-affiliation search-filter-grid" disabled={busy}>
+            <SearchEntityField entity="institutions" label="Instituições citadas" placeholder="Nome ou sigla" value={citedInstitutions}
+              onChange={(value) => updateDraft({ citedInstitutions: value })} />
           </fieldset>
         )}
         {mode === 'affiliation' && (
@@ -193,7 +204,7 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
           <summary>Filtros opcionais{optionalCount > 0 && ` (${optionalCount})`}</summary>
           <fieldset disabled={busy}>
             <legend className="sr-only">Filtros da pesquisa</legend>
-            <p className="filter-instructions">As seleções no mesmo campo são alternativas (OR). Os campos preenchidos são combinados com AND.</p>
+            <p className="filter-instructions">As seleções no mesmo campo são alternativas (OR). Os campos preenchidos são combinados com AND.{(mode === 'citing' || mode === 'citingInstitution') && ' Os filtros abaixo se aplicam aos artigos citantes.'}</p>
             <div className="search-filter-grid">
               <div className="search-filter"><label htmlFor="markov-time">Tempo de Markov (Infomap)</label><input id="markov-time" type="number" min="0.01" max="100" step="any" value={markovTime} onChange={(event) => updateDraft({ markovTime: event.target.value })} /><small>Entre 0,01 e 100. Valores maiores tendem a produzir grupos maiores; menores, grupos menores. Padrão: 1.</small>{!validMarkov && <span role="alert">Informe um valor entre 0,01 e 100.</span>}</div>
               <div className="search-filter"><label htmlFor="year-from">Ano inicial</label><input id="year-from" type="number" min="1800" max="2100" value={yearFrom} onChange={(event) => updateDraft({ yearFrom: event.target.value })} /></div>
@@ -213,7 +224,7 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
       </form>
       <div className="search-options">
         <p id="search-notice" className="search-feedback" role="status">
-          {mode === 'citing' && !pendingSelection ? 'Busca artigos que citam qualquer pesquisador selecionado, incluindo possíveis autocitações. Confirme se as correspondências são da pessoa desejada. Tópico, ano e afiliação filtram os artigos citantes; a coleta pode ser demorada e consumir créditos.' : pendingSelection ? 'Selecione uma sugestão de autor ou instituição para gerar a rede.' : networkType === 'similarity' ? 'OpenAlex · similaridade em blocos disponível na coleta persistente.' : 'OpenAlex · todos os artigos encontrados pela consulta, sem corte de quantidade.'}
+          {mode === 'citingInstitution' && !pendingSelection ? 'Busca artigos que citam trabalhos afiliados a qualquer instituição selecionada no OpenAlex, incluindo possíveis autocitações. Inclui os trabalhos citados encontrados nas referências. Tópico, ano e demais filtros se aplicam aos artigos citantes. A coleta pode ser demorada e consumir créditos.' : mode === 'citing' && !pendingSelection ? 'Busca artigos que citam qualquer pesquisador selecionado, incluindo possíveis autocitações. Confirme se as correspondências são da pessoa desejada. Inclui os trabalhos citados encontrados nas referências. Tópico, ano e afiliação filtram os artigos citantes; a coleta pode ser demorada e consumir créditos.' : pendingSelection ? 'Selecione uma sugestão de autor ou instituição para gerar a rede.' : networkType === 'similarity' ? 'OpenAlex · similaridade em blocos disponível na coleta persistente.' : 'OpenAlex · todos os artigos encontrados pela consulta, sem corte de quantidade.'}
         </p>
       </div>
       <details className="query-help" id="query-help">

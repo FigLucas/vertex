@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .analysis import AnalysisRequest, analyze_network
 from .collections_api import router as collections_router
+from .citation_targets import annotate_citation_targets
 from .config import load_environment
 from .ml.apply_bardosova import apply_bardosova
 from .networks import ClusterRequest, NetworkData, graph_to_network, network_to_graph
@@ -86,15 +87,19 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
     works: dict[str, OpenAlexWork] = {}
     expected = 0
     source_work_count = 0
+    included_source_count = 0
+    citing_count = 0
+    source_works: dict[str, OpenAlexWork] = {}
+    citing_works: dict[str, OpenAlexWork] = {}
     usage = OpenAlexUsage()
     try:
-        if search.cited_author_id or search.cited_author_ids:
+        if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
             yield progress_event("collecting_author", 0)
-            source_works: dict[str, OpenAlexWork] = {}
             source_expected = 0
             cited_authors = search.cited_author_ids or ([search.cited_author_id] if search.cited_author_id else [])
-            author_search = SearchRequest(author_ids=cited_authors)
-            async for page in iter_work_pages(author_search, api_key, usage=usage):
+            source_search = (SearchRequest(institution_ids=search.cited_institution_ids)
+                             if search.cited_institution_ids else SearchRequest(author_ids=cited_authors))
+            async for page in iter_work_pages(source_search, api_key, usage=usage):
                 if isinstance(page, OpenAlexWait):
                     yield progress_event("waiting", len(source_works), source_expected or None, usage=usage, wait=page)
                     continue
@@ -103,12 +108,12 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
                     source_works.setdefault(work.id, work)
                 yield progress_event("collecting_author", len(source_works), max(source_expected, len(source_works)), usage=usage)
             if len(source_works) < source_expected:
-                raise HTTPException(502, "A coleta dos trabalhos do pesquisador ficou incompleta. Nenhuma rede parcial foi gerada.")
+                raise HTTPException(502, "A coleta dos trabalhos citados ficou incompleta. Nenhuma rede parcial foi gerada.")
             if not source_works:
-                raise HTTPException(404, "Nenhum trabalho do pesquisador foi encontrado no OpenAlex.")
+                raise HTTPException(404, "Nenhum trabalho dos autores ou instituições selecionados foi encontrado no OpenAlex.")
             source_work_count = len(source_works)
             source_ids = [work_id.rsplit("/", 1)[-1] for work_id in source_works]
-            citing_search = search.model_copy(update={"cited_author_id": None, "cited_author_ids": None})
+            citing_search = search.model_copy(update={"cited_author_id": None, "cited_author_ids": None, "cited_institution_ids": None})
             yield progress_event("collecting_citers", 0, usage=usage)
             for offset in range(0, len(source_ids), 100):
                 batch_ids = source_ids[offset:offset + 100]
@@ -127,6 +132,16 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
                     yield progress_event("collecting_citers", len(works), None, usage=usage)
                 if len(batch_results) < batch_expected:
                     raise HTTPException(502, "A coleta dos artigos citantes ficou incompleta. Nenhuma rede parcial foi gerada.")
+            citing_count = len(works)
+            referenced = {reference.rsplit("/", 1)[-1] for work in works.values() for reference in work.referenced_works}
+            included_sources = {work_id: work for work_id, work in source_works.items()
+                                if work_id.rsplit("/", 1)[-1] in referenced}
+            included_source_count = len(included_sources)
+            citing_works = works.copy()
+            for work_id, work in included_sources.items():
+                works.setdefault(work_id, work)
+            if search.network_type == "similarity" and len(works) > MAX_SIMILARITY_PAPERS:
+                raise HTTPException(422, f"A rede de similaridade aceita até {MAX_SIMILARITY_PAPERS} artigos no total, incluindo trabalhos citados e citantes. Restrinja os artigos citantes por ano ou tópico.")
             expected = len(works)
         else:
             yield progress_event("collecting", 0)
@@ -149,14 +164,18 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
         papers = OpenAlexResponse(meta=OpenAlexMeta(count=len(works), next_cursor=None), results=list(works.values()))
         builder = build_similarity_network if search.network_type == "similarity" else build_citation_network
         network = await run_in_threadpool(builder, papers, search)
+        if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
+            annotate_citation_targets(network, source_works, citing_works, search)
         if search.network_type == "similarity" and not network.links:
             raise HTTPException(422, "Nenhuma conexão de similaridade foi encontrada. Tente outra consulta ou outros filtros; os artigos precisam ter resumo.")
-        if search.cited_author_id or search.cited_author_ids:
-            network.graph["cited_author_work_count"] = source_work_count
+        if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
+            network.graph["cited_institution_work_count" if search.cited_institution_ids else "cited_author_work_count"] = source_work_count
+            network.graph["citing_work_count"] = citing_count
+            network.graph["included_cited_work_count"] = included_source_count
         works.clear()
         del papers
         yield progress_event("clustering", usage=usage)
-        result = await run_in_threadpool(cluster_network, ClusterRequest(network=network, weights="weight" if search.network_type == "similarity" else None, markov_time=search.markov_time))
+        result = await run_in_threadpool(cluster_network, ClusterRequest(network=network, weights="weight" if search.network_type == "similarity" else None, markov_time=search.markov_time, use_major_component=not bool(search.cited_author_id or search.cited_author_ids or search.cited_institution_ids)))
         result.graph["plotted_papers"] = len(result.nodes)
         result.graph["disconnected_papers"] = len(network.nodes) - cast(int, network.graph["isolated_papers"]) - len(result.nodes)
         result.graph["cluster_count"] = len({node.model_extra["ClusterIndex"] for node in result.nodes if node.model_extra})

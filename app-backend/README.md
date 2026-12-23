@@ -122,9 +122,13 @@ Envie pelo menos um critério. Os campos preenchidos são combinados com AND no 
 | --- | --- |
 | `query` | Títulos e resumos via `search.title_and_abstract`, preservando operadores e aspas. |
 | `author_ids` | IDs de autores no OpenAlex, por exemplo `["A5023888391", "A5086928770"]`. |
+| `cited_author_ids` | Pesquisadores cujos trabalhos são citados pelos resultados. |
+| `cited_institution_ids` | Instituições cuja afiliação aparece nos trabalhos citados pelos resultados. |
 | `institution_ids` | IDs de instituições da afiliação, por exemplo `["I63966007"]`. |
 | `country_codes` | Códigos ISO dos países da afiliação, por exemplo `["BR", "PT"]`. |
 | `address` | Texto original da afiliação, como cidade, departamento ou nome publicado da instituição. |
+
+Nas buscas de citantes, selecione autores **ou** instituições como alvo. A união dos trabalhos dos alvos é coletada sem filtros de ano ou tópico; os demais critérios se aplicam aos artigos citantes. Os trabalhos duplicados são removidos, inclusive quando pertencem a mais de uma instituição. Esse fluxo é executado diretamente, sem coleta persistente, e pode consumir muitos créditos para instituições grandes. Os trabalhos selecionados que aparecem nas referências dos artigos citantes também são incluídos como vértices; só são exibidos se tiverem conexões. A busca de similaridade limita a união a 2.000 artigos. Cada nó recebe `PapelNaRede` e `AlvosCitados`, identificado pelas suas referências e pelos metadados dos trabalhos citados. Um artigo pode ter mais de um alvo; referências ou metadados ausentes podem limitar a identificação. As cores por alvo são independentes dos grupos Infomap.
 
 Autor e instituição também aceitam URLs completas dos respectivos IDs. Para encontrá-los por nome, use `GET /api/networks/search/suggestions/authors?q=...` ou `GET /api/networks/search/suggestions/institutions?q=...`. As sugestões de autores também aceitam ORCID. Os resultados incluem `id`, `display_name` e, quando disponível, `hint` com contexto para identificá-los.
 

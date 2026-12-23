@@ -1,7 +1,7 @@
 import { AttributeType } from 'helios-network';
 import type HeliosNetwork from 'helios-network';
 
-export type ArticleDetails = { id: string; title: string; doi: string; abstract: string; landingPage: string };
+export type ArticleDetails = { id: string; title: string; doi: string; abstract: string; landingPage: string; citationTargets: string; networkRole: string };
 
 function nodeText(network: HeliosNetwork, name: string, index: number): string {
   const info = network.getNodeAttributeInfo(name);
@@ -21,6 +21,8 @@ export function articleFromNode(network: HeliosNetwork, index: number): ArticleD
     doi: nodeText(network, 'doi', index),
     abstract: nodeText(network, 'abstract', index),
     landingPage: nodeText(network, 'landing_page_url', index),
+    citationTargets: nodeText(network, 'AlvosCitados', index),
+    networkRole: nodeText(network, 'PapelNaRede', index),
   };
 }
 

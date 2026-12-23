@@ -545,11 +545,11 @@ def test_multiple_cited_authors_use_union_and_deduplicate_works(context, monkeyp
         requests.append(filters)
         if filters == 'authorships.author.id:A123|A456':
             return httpx.Response(200, json={'meta': {'count': 2, 'next_cursor': None}, 'results': [
-                {'id': 'https://openalex.org/W1'}, {'id': 'https://openalex.org/W2'}, {'id': 'https://openalex.org/W2'},
+                {'id': 'https://openalex.org/W1', 'authorships': [{'author': {'id': 'https://openalex.org/A123', 'display_name': 'Ana'}}]}, {'id': 'https://openalex.org/W2', 'authorships': [{'author': {'id': 'https://openalex.org/A456', 'display_name': 'Bruno'}}]}, {'id': 'https://openalex.org/W2'},
             ]})
         assert filters == 'cites:W1|W2'
-        works = [{'id':'https://openalex.org/W3', 'title':'Graph networks', 'referenced_works':['https://openalex.org/W4']},
-                 {'id':'https://openalex.org/W4', 'title':'Graph models', 'referenced_works':['https://openalex.org/W3']}]
+        works = [{'id':'https://openalex.org/W3', 'title':'Graph networks', 'referenced_works':['https://openalex.org/W4', 'https://openalex.org/W1']},
+                 {'id':'https://openalex.org/W4', 'title':'Graph models', 'referenced_works':['https://openalex.org/W3', 'https://openalex.org/W1', 'https://openalex.org/W2']}]
         return httpx.Response(200, json={'meta': {'count': 2, 'next_cursor': None}, 'results':works})
     mock_openalex(monkeypatch, handler)
     model = importlib.import_module('app.ml.apply_bardosova')
@@ -559,11 +559,109 @@ def test_multiple_cited_authors_use_union_and_deduplicate_works(context, monkeyp
     assert requests == ['authorships.author.id:A123|A456', 'cites:W1|W2']
     assert result['graph']['search_scope'] == 'citing_author'
     assert result['graph']['cited_author_work_count'] == 2
-    assert result['graph']['total_results'] == 2
+    assert result['graph']['total_results'] == 4
+    assert result['graph']['citing_work_count'] == 2
+    assert result['graph']['included_cited_work_count'] == 2
     assert result['graph']['search_filters']['cited_author_ids'] == ['A123', 'https://openalex.org/A456', 'A123']
+
+    assert {node['id']: node['AlvosCitados'] for node in result['nodes']} == {
+        'https://openalex.org/W3': 'Ana (A123)', 'https://openalex.org/W4': 'Ana (A123) + Bruno (A456)',
+        'https://openalex.org/W1': 'Ana (A123)', 'https://openalex.org/W2': 'Bruno (A456)'}
+    edges = {(link['source'], link['target']) for link in result['links']}
+    assert ('https://openalex.org/W3', 'https://openalex.org/W1') in edges
+    assert ('https://openalex.org/W4', 'https://openalex.org/W2') in edges
+    assert {n['PapelNaRede'] for n in result['nodes']} == {'Trabalho citado', 'Artigo citante'}
 
 
 def test_multiple_cited_author_validation():
     for body in ({'cited_author_ids':[]}, {'cited_author_ids':['A123', 'I456']},
                  {'cited_author_id':'A123','cited_author_ids':['A456']}, {'cited_author_ids':['A1'] * 101}):
         assert client.post('/api/networks/search', json=body).status_code == 422
+
+
+def test_citing_multiple_institutions_deduplicates_and_filters_citers(context, monkeypatch):
+    requests = []
+    def handler(request):
+        params = request.url.params
+        filters = params['filter']
+        requests.append(filters)
+        if filters == 'authorships.institutions.id:I123|I456':
+            assert not params.get('search.title_and_abstract')
+            return httpx.Response(200, json={'meta': {'count': 2, 'next_cursor': None}, 'results': [
+                {'id': 'https://openalex.org/W1'}, {'id': 'https://openalex.org/W2'}, {'id': 'https://openalex.org/W2'}]})
+        assert filters == 'authorships.institutions.id:I789,from_publication_date:2020-01-01,cites:W1|W2'
+        assert params['search.title_and_abstract'] == 'graph'
+        works = [{'id': 'https://openalex.org/W3', 'title': 'Graph networks', 'referenced_works': ['https://openalex.org/W4']},
+                 {'id': 'https://openalex.org/W4', 'title': 'Graph models', 'referenced_works': ['https://openalex.org/W3']}]
+        return httpx.Response(200, json={'meta': {'count': 2, 'next_cursor': None}, 'results': works})
+    mock_openalex(monkeypatch, handler)
+    model = importlib.import_module('app.ml.apply_bardosova')
+    monkeypatch.setattr(model, 'load_tokenizer_input', lambda: context)
+    stream = events(client.post('/api/networks/search', json={'cited_institution_ids': ['I123', 'https://openalex.org/I456', 'I123'],
+                   'institution_ids': ['I789'], 'year_from': 2020, 'query': 'graph'}))
+    result = stream[-1]['network']
+    assert len(requests) == 2
+    assert result['graph']['search_scope'] == 'citing_institution'
+    assert result['graph']['cited_institution_work_count'] == 2
+    assert result['graph']['total_results'] == 2
+    assert result['graph']['search_filters']['cited_institution_ids'] == ['I123', 'https://openalex.org/I456', 'I123']
+
+
+def test_cited_institutions_validation():
+    for body in ({'cited_institution_ids': []}, {'cited_institution_ids': ['A123']},
+                 {'cited_institution_ids': ['I1'] * 101},
+                 {'cited_institution_ids': ['I1'], 'cited_author_ids': ['A1']}):
+        assert client.post('/api/networks/search', json=body).status_code == 422
+
+
+def test_citing_institution_can_build_similarity_network(context, monkeypatch):
+    def handler(request):
+        if request.url.params['filter'] == 'authorships.institutions.id:I123':
+            return httpx.Response(200, json={'meta': {'count': 1, 'next_cursor': None}, 'results': [{'id': 'https://openalex.org/W1', 'title': 'Graph networks', 'abstract_inverted_index': {'graph': [0], 'networks': [1]}, 'authorships': [{'institutions': [{'id': 'https://openalex.org/I123', 'display_name': 'Instituição'}]}]}]})
+        assert request.url.params['filter'] == 'cites:W1'
+        works = [{'id': f'https://openalex.org/W{i}', 'title': 'Graph networks', 'abstract_inverted_index': {'graph': [0], 'networks': [1]}, 'referenced_works': ['https://openalex.org/W1']} for i in (2, 3)]
+        return httpx.Response(200, json={'meta': {'count': 2, 'next_cursor': None}, 'results': works})
+    mock_openalex(monkeypatch, handler)
+    model = importlib.import_module('app.ml.apply_bardosova')
+    monkeypatch.setattr(model, 'load_tokenizer_input', lambda: context)
+    stream = events(client.post('/api/networks/search', json={'cited_institution_ids': ['I123'], 'network_type': 'similarity'}))
+    result = stream[-1]['network']
+    assert result['graph']['relation'] == 'similarity'
+    assert result['graph']['search_scope'] == 'citing_institution'
+    assert result['graph']['cited_institution_work_count'] == 1
+    assert result['graph']['total_results'] == 3
+    assert result['graph']['included_cited_work_count'] == 1
+    assert any(node['id'] == 'https://openalex.org/W1' and node['PapelNaRede'] == 'Trabalho citado' for node in result['nodes'])
+    assert any('https://openalex.org/W1' in (edge['source'], edge['target']) and edge['weight'] > 0.9 for edge in result['links'])
+
+
+def test_citing_authors_keep_disconnected_citation_components(context, monkeypatch):
+    def handler(request):
+        if request.url.params['filter'] == 'authorships.author.id:A1|A2':
+            items = [{'id': f'https://openalex.org/W{i}', 'title': f'Source {i}', 'authorships': [{'author': {'id': f'https://openalex.org/A{i}'}}]} for i in (1, 2)]
+        else:
+            assert request.url.params['filter'] == 'cites:W1|W2'
+            items = [{'id': f'https://openalex.org/W{i+2}', 'title': f'Citing {i}', 'referenced_works': [f'https://openalex.org/W{i}']} for i in (1, 2)]
+        return httpx.Response(200, json={'meta': {'count': len(items), 'next_cursor': None}, 'results': items})
+    mock_openalex(monkeypatch, handler)
+    monkeypatch.setattr(importlib.import_module('app.ml.apply_bardosova'), 'load_tokenizer_input', lambda: context)
+    result = events(client.post('/api/networks/search', json={'cited_author_ids': ['A1', 'A2']}))[-1]['network']
+    assert len(result['nodes']) == 4
+    assert result['graph']['disconnected_papers'] == 0
+    assert {(edge['source'], edge['target']) for edge in result['links']} == {
+        ('https://openalex.org/W3', 'https://openalex.org/W1'), ('https://openalex.org/W4', 'https://openalex.org/W2')}
+
+
+def test_citing_similarity_limit_includes_source_works(monkeypatch):
+    def handler(request):
+        if request.url.params['filter'] == 'authorships.author.id:A1':
+            items = [{'id': 'https://openalex.org/W1'}]
+        else:
+            items = [{'id': f'https://openalex.org/W{i}', 'referenced_works': ['https://openalex.org/W1']} for i in (2, 3)]
+        return httpx.Response(200, json={'meta': {'count': len(items), 'next_cursor': None}, 'results': items})
+    mock_openalex(monkeypatch, handler)
+    monkeypatch.setattr(importlib.import_module('app.main'), 'MAX_SIMILARITY_PAPERS', 2)
+    stream = events(client.post('/api/networks/search', json={'cited_author_ids': ['A1'], 'network_type': 'similarity'}))
+    assert stream[-1]['status'] == 422
+    assert 'incluindo trabalhos citados e citantes' in stream[-1]['message']
+    assert not any(event['type'] == 'network' for event in stream)

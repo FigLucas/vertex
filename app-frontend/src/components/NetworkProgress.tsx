@@ -5,7 +5,7 @@ export default function NetworkProgress({ progress }: { progress: SearchProgress
   const stage = progress?.stage ?? 'collecting';
   const labels = {
     collecting: 'Coletando todos os artigos no OpenAlex',
-    collecting_author: 'Identificando trabalhos do pesquisador citado',
+    collecting_author: 'Identificando trabalhos dos autores ou instituições selecionados',
     collecting_citers: 'Coletando artigos que citam esses trabalhos',
     waiting: 'Aguardando liberação do OpenAlex',
     building: 'Construindo as conexões entre os artigos',
