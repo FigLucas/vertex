@@ -39,16 +39,16 @@ test('mostra erros da API e rejeita respostas incompatíveis', async (context) =
   const fetch = context.mock.method(globalThis, 'fetch', async () => Response.json({ detail: 'Recursos NLTK ausentes' }, { status: 503 }));
   await assert.rejects(clusterNetwork(result), /Recursos NLTK ausentes/);
   fetch.mock.mockImplementation(async () => Response.json({ detail: [{ msg: 'invalid' }] }, { status: 422 }));
-  await assert.rejects(clusterNetwork(result), /Verifique a consulta ou os nós e as arestas/);
+  await assert.rejects(clusterNetwork(result), /Check the query or the nodes and edges/);
   fetch.mock.mockImplementation(async () => new Response('<html>erro</html>', { status: 502 }));
-  await assert.rejects(clusterNetwork(result), /API não conseguiu/);
+  await assert.rejects(clusterNetwork(result), /API could not process/);
   fetch.mock.mockImplementation(async () => Response.json({ nodes: [], links: [] }));
-  await assert.rejects(clusterNetwork(result), /inválida ou vazia/);
+  await assert.rejects(clusterNetwork(result), /invalid or empty/);
 });
 
 test('informa indisponibilidade da conexão e preserva o cancelamento', async (context) => {
   context.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch'); });
-  await assert.rejects(clusterNetwork(result), /API está em execução/);
+  await assert.rejects(clusterNetwork(result), /API is running/);
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(clusterNetwork(result, controller.signal), /Failed to fetch/);

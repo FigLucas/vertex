@@ -71,17 +71,17 @@ test('importa JSON bibliográfico antigo com atributos nulos e preserva os dados
 });
 
 test('rejeita extensão incompatível, arquivo vazio e JSON sem uma rede válida', async () => {
-  await assert.rejects(importNetworkFile(textFile('rede.txt', '')), /\.xnet, \.bxnet ou \.json/);
-  await assert.rejects(importNetworkFile(textFile('rede.xnet', '')), /está vazio/);
-  await assert.rejects(importNetworkFile(textFile('rede.json', '{')), /JSON inválido/);
-  await assert.rejects(importNetworkFile(textFile('rede.json', '{"unrelated":true}')), /JSON inválido/);
-  await assert.rejects(importNetworkFile(textFile('rede.json', '{"nodes":[],"links":[]}')), /não contém nós/);
-  await assert.rejects(importNetworkFile({ name: 'rede.json', arrayBuffer: async () => { throw new Error('unreadable'); } }), /Selecione-o novamente/);
+  await assert.rejects(importNetworkFile(textFile('rede.txt', '')), /\.xnet, \.bxnet or \.json/);
+  await assert.rejects(importNetworkFile(textFile('rede.xnet', '')), /file is empty/);
+  await assert.rejects(importNetworkFile(textFile('rede.json', '{')), /Invalid or incompatible JSON/);
+  await assert.rejects(importNetworkFile(textFile('rede.json', '{"unrelated":true}')), /Invalid or incompatible JSON/);
+  await assert.rejects(importNetworkFile(textFile('rede.json', '{"nodes":[],"links":[]}')), /contains no nodes/);
+  await assert.rejects(importNetworkFile({ name: 'rede.json', arrayBuffer: async () => { throw new Error('unreadable'); } }), /select it again/);
 });
 
 test('uma falha de leitura permite importar outro arquivo válido depois', async () => {
-  await assert.rejects(importNetworkFile(textFile('rede.xnet', 'não é XNET')), /Não foi possível ler/);
-  await assert.rejects(importNetworkFile(textFile('rede.bxnet', 'não é BXNET')), /Não foi possível ler/);
+  await assert.rejects(importNetworkFile(textFile('rede.xnet', 'não é XNET')), /Could not read/);
+  await assert.rejects(importNetworkFile(textFile('rede.bxnet', 'não é BXNET')), /Could not read/);
   const bytes = await readFile(new URL('./fixtures/rede-exemplo.json', import.meta.url));
   const network = await importNetworkFile(fileFromBytes('rede.json', bytes));
   try {

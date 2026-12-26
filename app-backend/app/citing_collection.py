@@ -72,10 +72,10 @@ async def acquire_citing(root: Path, state: dict, api_key: str, update: Callable
                     update(stage=f'Aguardando {page.retry_after}s', usage=page.usage.model_dump())
                     continue
                 if cursor is None:
-                    raise ValueError('O OpenAlex retornou páginas após o fim da coleta.')
+                    raise ValueError('OpenAlex returned pages after the end of collection.')
                 nxt = page.meta.next_cursor
                 if nxt == cursor or (nxt is not None and nxt in seen):
-                    raise ValueError('Cursor repetido; coleta interrompida sem rede parcial.')
+                    raise ValueError('Repeated cursor; collection stopped without a partial network.')
                 path = folder / f'{len(valid):07}.jsonl'
                 tmp = path.with_suffix('.part')
                 with tmp.open('w', encoding='utf8') as out:
@@ -91,7 +91,7 @@ async def acquire_citing(root: Path, state: dict, api_key: str, update: Callable
                 if stop.is_set():
                     raise InterruptedError
         if not valid or valid[-1]['next'] is not None:
-            raise ValueError('A coleta terminou sem confirmação de conclusão.')
+            raise ValueError('Collection ended without confirmation of completion.')
         # SQLite keeps distinct-ID verification bounded even for very large batches.
         with closing(sqlite3.connect(root / 'citing-validation.sqlite')) as check:
             check.execute('CREATE TABLE IF NOT EXISTS ids(id TEXT PRIMARY KEY) WITHOUT ROWID')
@@ -105,7 +105,7 @@ async def acquire_citing(root: Path, state: dict, api_key: str, update: Callable
             distinct = check.execute('SELECT count(*) FROM ids').fetchone()[0]
         if distinct < max(entry['total'] for entry in valid):
             put(manifest, [])
-            raise ValueError('Coleta incompleta no OpenAlex; retome para refazer esta etapa.')
+            raise ValueError('OpenAlex collection incomplete; resume to retry this stage.')
         return valid
 
     source_dir = root / 'source-pages'
@@ -128,7 +128,7 @@ async def acquire_citing(root: Path, state: dict, api_key: str, update: Callable
         db.commit()
         source_count = db.execute('SELECT count(*) FROM sources').fetchone()[0]
         if not source_count:
-            raise ValueError('Nenhum trabalho dos autores ou instituições selecionados foi encontrado no OpenAlex.')
+            raise ValueError('No works by the selected authors or institutions were found in OpenAlex.')
         ids = db.execute('SELECT id FROM sources ORDER BY rowid')
         batch_count = 0
         for batch_count, batch in enumerate(batched(ids, 100), 1):
@@ -146,7 +146,7 @@ async def acquire_citing(root: Path, state: dict, api_key: str, update: Callable
         labels = {target: f'{names[target]} ({target})' if target in names else target for target in targets}
         citer_count = db.execute('SELECT count(*) FROM citers').fetchone()[0]
         if not citer_count:
-            raise ValueError('Nenhum artigo citante corresponde aos filtros.')
+            raise ValueError('No citing articles match the filters.')
         update(stage='Preparando artigos e interseções', collected=citer_count, total=0)
         for work_json, in db.execute('SELECT work FROM citers ORDER BY rowid'):
             work = OpenAlexWork.model_validate_json(work_json)

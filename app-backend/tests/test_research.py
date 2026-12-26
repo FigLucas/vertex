@@ -179,7 +179,7 @@ def test_citing_estimate_does_not_claim_unreliable_total(tmp_path, monkeypatch):
         for search in ({'cited_author_id': 'A123'}, {'cited_author_ids': ['A123', 'A456']}, {'cited_institution_ids': ['I12']}):
             estimate = client.post('/api/collections/estimate', json=search)
             assert estimate.status_code == 422
-            assert 'estimativa' in estimate.json()['detail'].lower()
+            assert 'estimate' in estimate.json()['detail'].lower()
 
 
 def test_usage_returns_balance_and_reset_without_exposing_key(monkeypatch):

@@ -42,12 +42,12 @@ class ClusterRequest(BaseModel):
 def network_to_graph(network: NetworkData) -> ig.Graph:
     ids = [node.id for node in network.nodes]
     if len({str(node_id) for node_id in ids}) != len(ids):
-        raise ValueError("Os identificadores dos nós devem ser únicos.")
+        raise ValueError("Node identifiers must be unique.")
     indices = {node_id: index for index, node_id in enumerate(ids)}
     edges = []
     for link in network.links:
         if link.source not in indices or link.target not in indices:
-            raise ValueError("Toda aresta deve apontar para nós existentes na rede.")
+            raise ValueError("Every edge must point to existing nodes in the network.")
         edges.append((indices[link.source], indices[link.target]))
 
     nodes = [node.model_dump() for node in network.nodes]

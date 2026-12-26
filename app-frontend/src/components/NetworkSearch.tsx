@@ -10,11 +10,11 @@ type NetworkSearchProps = {
 };
 
 const searchModes = [
-  { id: 'topic', label: 'Por tópico' },
-  { id: 'author', label: 'Por autor' },
-  { id: 'citing', label: 'Quem cita o autor' },
-  { id: 'citingInstitution', label: 'Quem cita a instituição' },
-  { id: 'affiliation', label: 'Por afiliação' },
+  { id: 'topic', label: 'By topic' },
+  { id: 'author', label: 'By author' },
+  { id: 'citing', label: 'Who cites the author' },
+  { id: 'citingInstitution', label: 'Who cites the institution' },
+  { id: 'affiliation', label: 'By affiliation' },
 ] as const;
 
 type SearchMode = typeof searchModes[number]['id'];
@@ -81,37 +81,37 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
   const countryLimitReached = selectedCountries.length >= MAX_FILTER_VALUES;
 
   const topicInput = (
-    <input id="network-query" name="query" type="search" placeholder="Títulos e resumos"
+    <input id="network-query" name="query" type="search" placeholder="Titles and abstracts"
       autoComplete="off" aria-describedby="query-help" maxLength={500} disabled={busy}
       value={query} onChange={(event) => updateDraft({ query: event.target.value })} />
   );
   const authorField = (
-    <SearchEntityField entity="authors" label={mode === 'citing' ? 'Pesquisadores citados' : 'Autor'} placeholder="Nome ou ORCID" value={authors}
+    <SearchEntityField entity="authors" label={mode === 'citing' ? 'Cited researchers' : 'Author'} placeholder="Name or ORCID" value={authors}
       onChange={(value) => updateDraft({ authors: value })} />
   );
   const affiliationFields = (
     <>
-      <SearchEntityField entity="institutions" label="Instituição" placeholder="Nome ou sigla" value={institutions}
+      <SearchEntityField entity="institutions" label="Institution" placeholder="Name or acronym" value={institutions}
         onChange={(value) => updateDraft({ institutions: value })} />
       <div className="search-filter">
-        <label htmlFor="search-country">País da afiliação</label>
+        <label htmlFor="search-country">Affiliation country</label>
         <select id="search-country" value="" disabled={countryLimitReached} onChange={(event) => {
           const code = event.target.value;
           if (code && !selectedCountries.includes(code)) updateDraft({ selectedCountries: [...selectedCountries, code] });
         }}>
-          <option value="" disabled>{countryLimitReached ? `Limite de ${MAX_FILTER_VALUES} seleções atingido` : 'Adicionar país'}</option>
+          <option value="" disabled>{countryLimitReached ? `Selection limit of ${MAX_FILTER_VALUES} reached` : 'Add country'}</option>
           {countries.filter(({ code }) => !selectedCountries.includes(code))
             .map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
         </select>
         <SearchSelections
-          label="Países selecionados"
+          label="Selected countries"
           items={countries.filter(({ code }) => selectedCountries.includes(code)).map(({ code, name }) => ({ id: code, name }))}
           onRemove={(code) => updateDraft({ selectedCountries: selectedCountries.filter((selectedCode) => selectedCode !== code) })}
         />
       </div>
       <div className="search-filter">
-        <label htmlFor="search-address">Endereço da afiliação</label>
-        <input id="search-address" type="search" placeholder="Cidade, departamento ou texto da afiliação" maxLength={500}
+        <label htmlFor="search-address">Affiliation address</label>
+        <input id="search-address" type="search" placeholder="City, department or affiliation text" maxLength={500}
           value={address} onChange={(event) => updateDraft({ address: event.target.value })} />
       </div>
     </>
@@ -122,7 +122,7 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
       <form
         className="network-search"
         data-mode={mode}
-        aria-label="Pesquisa de artigos"
+        aria-label="Article search"
         aria-busy={busy}
         onReset={(event) => {
           event.preventDefault();
@@ -135,17 +135,17 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
           if (!canGenerate) return;
           const name = [
             criteria.query,
-            authors.selected.length > 1 ? `${authors.selected.length} autores` : authors.selected[0]?.display_name,
-            citedInstitutions.selected.length > 1 ? `${citedInstitutions.selected.length} instituições citadas` : citedInstitutions.selected[0]?.display_name,
-            institutions.selected.length > 1 ? `${institutions.selected.length} instituições` : institutions.selected[0]?.display_name,
-            selectedCountries.length > 1 ? `${selectedCountries.length} países` : countries.find(({ code }) => code === selectedCountries[0])?.name,
+            authors.selected.length > 1 ? `${authors.selected.length} authors` : authors.selected[0]?.display_name,
+            citedInstitutions.selected.length > 1 ? `${citedInstitutions.selected.length} cited institutions` : citedInstitutions.selected[0]?.display_name,
+            institutions.selected.length > 1 ? `${institutions.selected.length} institutions` : institutions.selected[0]?.display_name,
+            selectedCountries.length > 1 ? `${selectedCountries.length} countries` : countries.find(({ code }) => code === selectedCountries[0])?.name,
             criteria.address,
           ].filter(Boolean).join(' · ');
-          onGenerate(criteria, `${networkType === 'similarity' ? 'Similaridade textual' : 'Citações'} · ${mode === 'citing' || mode === 'citingInstitution' ? 'Quem cita ' : ''}${name}`);
+          onGenerate(criteria, `${networkType === 'similarity' ? 'Text similarity' : 'Citations'} · ${mode === 'citing' || mode === 'citingInstitution' ? 'Who cites ' : ''}${name}`);
         }}
       >
         <fieldset className="search-modes" disabled={busy}>
-          <legend className="sr-only">Tipo de busca</legend>
+          <legend className="sr-only">Search type</legend>
           {searchModes.map(({ id, label }) => (
             <label key={id}>
               <input className="sr-only" type="radio" name="search-mode" checked={mode === id} onChange={() => setMode(id)} />
@@ -155,7 +155,7 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
         </fieldset>
         {mode === 'topic' && (
           <div className="search-field">
-            <label className="sr-only" htmlFor="network-query">Tópico (títulos e resumos)</label>
+            <label className="sr-only" htmlFor="network-query">Topic (titles and abstracts)</label>
             <svg className="search-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <circle cx="13.5" cy="13.5" r="10.5" />
               <path d="m21.5 21.5 8 8" />
@@ -170,23 +170,23 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
         )}
         {mode === 'citingInstitution' && (
           <fieldset className="search-primary-affiliation search-filter-grid" disabled={busy}>
-            <SearchEntityField entity="institutions" label="Instituições citadas" placeholder="Nome ou sigla" value={citedInstitutions}
+            <SearchEntityField entity="institutions" label="Cited institutions" placeholder="Name or acronym" value={citedInstitutions}
               onChange={(value) => updateDraft({ citedInstitutions: value })} />
           </fieldset>
         )}
         {mode === 'affiliation' && (
           <fieldset className="search-primary-affiliation search-filter-grid" disabled={busy}>
-            <legend className="sr-only">Critérios de afiliação</legend>
+            <legend className="sr-only">Affiliation criteria</legend>
             {affiliationFields}
           </fieldset>
         )}
         <fieldset className="search-filter" disabled={busy}>
-          <label htmlFor="network-type">Tipo de rede</label>
+          <label htmlFor="network-type">Network type</label>
           <select id="network-type" value={networkType} onChange={(event) => updateDraft({ networkType: event.target.value as 'citation' | 'similarity' })}>
-            <option value="citation">Citações</option>
-            <option value="similarity">Similaridade textual</option>
+            <option value="citation">Citations</option>
+            <option value="similarity">Text similarity</option>
           </select>
-          {networkType === 'similarity' && <><label htmlFor="similarity-method">Método de similaridade</label><select id="similarity-method" value={similarityMethod} onChange={(event) => updateDraft({ similarityMethod: event.target.value as 'tfidf' | 'specter' })}><option value="tfidf">TF-IDF (textual)</option><option value="specter">SPECTER (semântica, instalação adicional)</option></select><p>Apenas artigos com resumo geram conexões. SPECTER requer instalação adicional e download do modelo.</p></>}
+          {networkType === 'similarity' && <><label htmlFor="similarity-method">Similarity method</label><select id="similarity-method" value={similarityMethod} onChange={(event) => updateDraft({ similarityMethod: event.target.value as 'tfidf' | 'specter' })}><option value="tfidf">TF-IDF (textual)</option><option value="specter">SPECTER (semantic, additional installation required)</option></select><p>Only articles with abstracts form connections. SPECTER requires additional installation and a model download.</p></>}
         </fieldset>
         <div className="search-actions">
           <button className="generate-button" type="submit" disabled={!canGenerate}>
@@ -196,23 +196,23 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
               <circle cx="24" cy="7" r="4" />
               <circle cx="29" cy="30" r="4" />
             </svg>
-            <span>{busy ? 'Carregando…' : 'Gerar rede'}</span>
+            <span>{busy ? 'Loading…' : 'Generate network'}</span>
           </button>
-          <button className="clear-search-button" type="reset" disabled={busy || !hasDraft}>Limpar busca</button>
+          <button className="clear-search-button" type="reset" disabled={busy || !hasDraft}>Clear search</button>
         </div>
         <details className="search-filters">
-          <summary>Filtros opcionais{optionalCount > 0 && ` (${optionalCount})`}</summary>
+          <summary>Optional filters{optionalCount > 0 && ` (${optionalCount})`}</summary>
           <fieldset disabled={busy}>
-            <legend className="sr-only">Filtros da pesquisa</legend>
-            <p className="filter-instructions">As seleções no mesmo campo são alternativas (OR). Os campos preenchidos são combinados com AND.{(mode === 'citing' || mode === 'citingInstitution') && ' Os filtros abaixo se aplicam aos artigos citantes.'}</p>
+            <legend className="sr-only">Search filters</legend>
+            <p className="filter-instructions">Selections within the same field are alternatives (OR). Populated fields are combined with AND.{(mode === 'citing' || mode === 'citingInstitution') && ' The filters below apply to citing articles.'}</p>
             <div className="search-filter-grid">
-              <div className="search-filter"><label htmlFor="markov-time">Tempo de Markov (Infomap)</label><input id="markov-time" type="number" min="0.01" max="100" step="any" value={markovTime} onChange={(event) => updateDraft({ markovTime: event.target.value })} /><small>Entre 0,01 e 100. Valores maiores tendem a produzir grupos maiores; menores, grupos menores. Padrão: 1.</small>{!validMarkov && <span role="alert">Informe um valor entre 0,01 e 100.</span>}</div>
-              <div className="search-filter"><label htmlFor="year-from">Ano inicial</label><input id="year-from" type="number" min="1800" max="2100" value={yearFrom} onChange={(event) => updateDraft({ yearFrom: event.target.value })} /></div>
-              <div className="search-filter"><label htmlFor="year-to">Ano final</label><input id="year-to" type="number" min="1800" max="2100" value={yearTo} onChange={(event) => updateDraft({ yearTo: event.target.value })} /></div>
-              {!validYears && <p role="alert">Informe anos entre 1800 e 2100; o ano inicial não pode ser posterior ao final.</p>}
+              <div className="search-filter"><label htmlFor="markov-time">Markov time (Infomap)</label><input id="markov-time" type="number" min="0.01" max="100" step="any" value={markovTime} onChange={(event) => updateDraft({ markovTime: event.target.value })} /><small>Between 0.01 and 100. Larger values tend to produce larger groups; smaller values produce smaller groups. Default: 1.</small>{!validMarkov && <span role="alert">Enter a value between 0.01 and 100.</span>}</div>
+              <div className="search-filter"><label htmlFor="year-from">Start year</label><input id="year-from" type="number" min="1800" max="2100" value={yearFrom} onChange={(event) => updateDraft({ yearFrom: event.target.value })} /></div>
+              <div className="search-filter"><label htmlFor="year-to">End year</label><input id="year-to" type="number" min="1800" max="2100" value={yearTo} onChange={(event) => updateDraft({ yearTo: event.target.value })} /></div>
+              {!validYears && <p role="alert">Enter years from 1800 to 2100; the start year cannot be later than the end year.</p>}
               {mode !== 'topic' && (
                 <div className="search-filter">
-                  <label htmlFor="network-query">Tópico (títulos e resumos)</label>
+                  <label htmlFor="network-query">Topic (titles and abstracts)</label>
                   {topicInput}
                 </div>
               )}
@@ -224,20 +224,20 @@ export default function NetworkSearch({ busy, onGenerate }: NetworkSearchProps) 
       </form>
       <div className="search-options">
         <p id="search-notice" className="search-feedback" role="status">
-          {mode === 'citingInstitution' && !pendingSelection ? 'Busca artigos que citam trabalhos afiliados a qualquer instituição selecionada no OpenAlex, incluindo possíveis autocitações. Inclui os trabalhos citados encontrados nas referências. Tópico, ano e demais filtros se aplicam aos artigos citantes. A coleta pode ser demorada e consumir créditos.' : mode === 'citing' && !pendingSelection ? 'Busca artigos que citam qualquer pesquisador selecionado, incluindo possíveis autocitações. Confirme se as correspondências são da pessoa desejada. Inclui os trabalhos citados encontrados nas referências. Tópico, ano e afiliação filtram os artigos citantes; a coleta pode ser demorada e consumir créditos.' : pendingSelection ? 'Selecione uma sugestão de autor ou instituição para gerar a rede.' : networkType === 'similarity' ? 'OpenAlex · similaridade em blocos disponível na coleta persistente.' : 'OpenAlex · todos os artigos encontrados pela consulta, sem corte de quantidade.'}
+          {mode === 'citingInstitution' && !pendingSelection ? 'Finds articles citing works affiliated with any selected OpenAlex institution, including possible self-citations. Referenced source works are included. Topic, year and other filters apply to citing articles. Collection can take time and use credits.' : mode === 'citing' && !pendingSelection ? 'Finds articles citing any selected researcher, including possible self-citations. Confirm each match identifies the intended person. Referenced source works are included. Topic, year and affiliation filters apply to citing articles; collection can take time and use credits.' : pendingSelection ? 'Select an author or institution suggestion to generate the network.' : networkType === 'similarity' ? 'OpenAlex · blockwise similarity is available in persistent collections.' : 'OpenAlex · all articles matching the query, with no count limit.'}
         </p>
       </div>
       <details className="query-help" id="query-help">
-        <summary>Como pesquisar: AND, OR e aspas</summary>
+        <summary>Search syntax: AND, OR and quotation marks</summary>
         <ul>
-          <li><strong>AND</strong> exige os dois termos: <code>cancer AND immunotherapy</code>.</li>
-          <li><strong>OR</strong> aceita pelo menos um dos termos: <code>cancer OR tumor</code>.</li>
-          <li><strong>Aspas duplas</strong> buscam as palavras juntas, na ordem informada: <code>"machine learning"</code>.</li>
-          <li><strong>Parênteses</strong> agrupam alternativas: <code>(cancer OR tumor) AND "machine learning"</code>.</li>
+          <li><strong>AND</strong> requires both terms: <code>cancer AND immunotherapy</code>.</li>
+          <li><strong>OR</strong> matches at least one term: <code>cancer OR tumor</code>.</li>
+          <li><strong>Double quotation marks</strong> match words together in the specified order: <code>"machine learning"</code>.</li>
+          <li><strong>Parentheses</strong> group alternatives: <code>(cancer OR tumor) AND "machine learning"</code>.</li>
         </ul>
-        <p>Escreva AND e OR em maiúsculas. Sem operador entre palavras, o OpenAlex considera AND. AND é avaliado antes de OR; use parênteses para definir outra combinação.</p>
-        <p>Para combinar tópico e endereço, preencha os dois campos. Exemplo: <code>"machine learning"</code> no tópico e <code>"São Paulo"</code> no endereço.</p>
-        <p><a href="https://help.openalex.org/api/searching/" target="_blank" rel="noreferrer">Consultar a sintaxe do OpenAlex</a></p>
+        <p>Write AND and OR in uppercase. OpenAlex treats words without an operator as AND. AND is evaluated before OR; use parentheses to specify another grouping.</p>
+        <p>To combine a topic and address, fill in both fields. Example: <code>"machine learning"</code> in the topic field and <code>"São Paulo"</code> in the address field.</p>
+        <p><a href="https://help.openalex.org/api/searching/" target="_blank" rel="noreferrer">View OpenAlex search syntax</a></p>
       </details>
     </div>
   );

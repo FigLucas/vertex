@@ -51,20 +51,20 @@ class SearchRequest(BaseModel):
     def validate_address(cls, value: str | None) -> str | None:
         # O OpenAlex interpreta uma chave depois de uma vírgula como outro filtro.
         if value is not None and re.search(r",\s*[\w.]+\s*:", value):
-            raise ValueError("O endereço deve conter apenas a consulta de afiliação.")
+            raise ValueError("The address must contain only an affiliation query.")
         return value
 
     @model_validator(mode="after")
     def validate_criteria(self) -> Self:
         for singular, plural in ((self.author_id, self.author_ids), (self.cited_author_id, self.cited_author_ids), (self.institution_id, self.institution_ids), (self.country_code, self.country_codes)):
             if singular and plural:
-                raise ValueError("Envie um valor ou uma lista para cada filtro.")
+                raise ValueError("Provide either one value or a list for each filter.")
         if self.cited_institution_ids and (self.cited_author_id or self.cited_author_ids):
-            raise ValueError("Escolha autores ou instituições como alvo da busca de citantes.")
+            raise ValueError("Choose authors or institutions as the target of the citing-work search.")
         if self.year_from and self.year_to and self.year_from > self.year_to:
-            raise ValueError("O ano inicial deve ser anterior ou igual ao ano final.")
+            raise ValueError("The start year must be earlier than or equal to the end year.")
         if not self.model_dump(exclude_none=True, exclude={"network_type", "year_from", "year_to", "markov_time", "similarity_method"}):
-            raise ValueError("Preencha pelo menos um critério de busca.")
+            raise ValueError("Enter at least one search criterion.")
         return self
 
 
@@ -119,16 +119,16 @@ async def get_work_details(work_id: str, api_key: str) -> WorkDetails:
     async with openalex_client(api_key) as client:
         response = await fetch_openalex(client, f"works/{work_id}", {"select": "id,title,doi,abstract_inverted_index,primary_location"})
     if response.status_code == 404:
-        raise HTTPException(404, "Artigo não encontrado no OpenAlex.")
+        raise HTTPException(404, "Article not found in OpenAlex.")
     if response.status_code == 429:
-        raise HTTPException(429, "O OpenAlex limitou as consultas. Tente novamente mais tarde.")
+        raise HTTPException(429, "OpenAlex rate-limited the requests. Please try again later.")
     check_openalex_response(response)
     try:
         data = response.json()
         work = OpenAlexWork.model_validate(data)
         location = OpenAlexLocation.model_validate(data["primary_location"]) if data.get("primary_location") else None
     except (ValueError, TypeError) as error:
-        raise HTTPException(502, "O OpenAlex retornou dados incompatíveis para o artigo.") from error
+        raise HTTPException(502, "OpenAlex returned incompatible article data.") from error
     return WorkDetails(title=work.title, doi=work.doi, abstract=abstract_text(work.abstract_inverted_index) or None,
                        landing_page_url=location.landing_page_url if location else None)
 
@@ -155,18 +155,18 @@ async def fetch_openalex(client: httpx.AsyncClient, path: str, params: dict[str,
     try:
         return await client.get(f"{OPENALEX_URL}/{path}", params=params)
     except httpx.TimeoutException as error:
-        raise HTTPException(504, "O OpenAlex demorou a responder. Tente novamente.") from error
+        raise HTTPException(504, "OpenAlex took too long to respond. Please try again.") from error
     except httpx.RequestError as error:
-        raise HTTPException(502, "Não foi possível conectar ao OpenAlex. Tente novamente.") from error
+        raise HTTPException(502, "Could not connect to OpenAlex. Please try again.") from error
 
 
 def check_openalex_response(response: httpx.Response) -> None:
     if response.status_code == 400:
-        raise HTTPException(422, "O OpenAlex recusou a consulta. Confira os operadores, as aspas e os parênteses.")
+        raise HTTPException(422, "OpenAlex rejected the query. Check operators, quotation marks, and parentheses.")
     if response.status_code in (401, 403):
-        raise HTTPException(503, "O OpenAlex recusou o acesso. Verifique OPENALEX_API_KEY no backend.")
+        raise HTTPException(503, "OpenAlex denied access. Check OPENALEX_API_KEY in the backend.")
     if not response.is_success:
-        raise HTTPException(502, "O OpenAlex está indisponível. Tente novamente mais tarde.")
+        raise HTTPException(502, "OpenAlex is unavailable. Please try again later.")
 
 
 async def suggest_entities(entity: Literal["authors", "institutions"], query: str, api_key: str) -> list[OpenAlexSuggestion]:
@@ -175,12 +175,12 @@ async def suggest_entities(entity: Literal["authors", "institutions"], query: st
     async with openalex_client(api_key) as client:
         response = await fetch_openalex(client, f"autocomplete/{entity}", {"q": query})
     if response.status_code == 429:
-        raise HTTPException(429, "O OpenAlex limitou as consultas de sugestões. Tente novamente mais tarde.")
+        raise HTTPException(429, "OpenAlex rate-limited suggestion requests. Please try again later.")
     check_openalex_response(response)
     try:
         suggestions = OpenAlexSuggestions.model_validate(response.json())
     except ValueError as error:
-        raise HTTPException(502, "O OpenAlex retornou sugestões incompatíveis. Tente novamente.") from error
+        raise HTTPException(502, "OpenAlex returned incompatible suggestions. Please try again.") from error
     prefix = "A" if entity == "authors" else "I"
     return [suggestion for suggestion in suggestions.results if suggestion.id.rsplit("/", 1)[-1].startswith(prefix)]
 
@@ -190,7 +190,7 @@ def parse_work_page(response: httpx.Response) -> OpenAlexResponse:
     try:
         return OpenAlexResponse.model_validate(response.json())
     except ValueError as error:
-        raise HTTPException(502, "O OpenAlex retornou dados incompatíveis. Tente novamente.") from error
+        raise HTTPException(502, "OpenAlex returned incompatible data. Please try again.") from error
 
 
 async def iter_work_pages(
@@ -199,7 +199,7 @@ async def iter_work_pages(
 ) -> AsyncGenerator[OpenAlexResponse | OpenAlexWait, None]:
     """Percorre todos os cursores; PAGE_SIZE é o lote da API, não um limite total."""
     if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
-        raise ValueError("A busca de citantes exige coletar os trabalhos do pesquisador antes de consultar as citações.")
+        raise ValueError("A citing-work search must collect the researcher's works before retrieving citations.")
     cursor: str | None = start
     seen_cursors: set[str] = set()
     if usage is None:
@@ -225,7 +225,7 @@ async def iter_work_pages(
         filters.append(f"to_publication_date:{search.year_to}-12-31")
     if cited_work_ids is not None:
         if not 1 <= len(cited_work_ids) <= 100 or any(not re.fullmatch(r"W[0-9]+", value) for value in cited_work_ids):
-            raise ValueError("Lote de trabalhos citados inválido.")
+            raise ValueError("Invalid batch of cited works.")
         filters.append(f"cites:{'|'.join(cited_work_ids)}")
     if search.address:
         filters.append(f"raw_affiliation_strings.search:{search.address}")
@@ -235,7 +235,7 @@ async def iter_work_pages(
     async with openalex_client(api_key) as client:
         while cursor is not None:
             if not cursor or cursor in seen_cursors:
-                raise HTTPException(502, "O OpenAlex repetiu um cursor. A coleta foi interrompida sem gerar uma rede parcial.")
+                raise HTTPException(502, "OpenAlex repeated a cursor. Collection stopped without generating a partial network.")
             usage.requests += 1
             try:
                 response = await fetch_openalex(client, "works", {**params, "cursor": cursor})
@@ -246,11 +246,11 @@ async def iter_work_pages(
             if response.status_code == 429:
                 reason = limit_reason(response)
                 if reason == "daily_budget":
-                    raise HTTPException(429, {"kind": reason, "message": "A franquia diária do OpenAlex foi esgotada. Aguarde a renovação antes de iniciar outra coleta.", "usage": usage.model_dump()})
+                    raise HTTPException(429, {"kind": reason, "message": "The OpenAlex daily allowance is exhausted. Wait for it to reset before starting another collection.", "usage": usage.model_dump()})
                 if reason == "unknown":
-                    raise HTTPException(429, {"kind": "unknown_rate_limit", "message": "O OpenAlex bloqueou a consulta sem informar um intervalo de retomada. Consulte o uso da conta antes de tentar novamente.", "usage": usage.model_dump()})
+                    raise HTTPException(429, {"kind": "unknown_rate_limit", "message": "OpenAlex blocked the query without providing a retry interval. Check account usage before trying again.", "usage": usage.model_dump()})
                 if retries >= MAX_RATE_LIMIT_RETRIES:
-                    raise HTTPException(429, {"kind": "retry_exhausted", "message": "O OpenAlex manteve o bloqueio após as tentativas de retomada. A coleta foi interrompida sem apresentar uma rede parcial.", "usage": usage.model_dump()})
+                    raise HTTPException(429, {"kind": "retry_exhausted", "message": "OpenAlex continued to block requests after retries. Collection stopped without presenting a partial network.", "usage": usage.model_dump()})
                 now = datetime.now(UTC)
                 fallback = 300 if reason == "new_account" else min(60, 5 * 2**retries)
                 delay = retry_after_seconds(response.headers.get("Retry-After"), now) or fallback
@@ -268,7 +268,7 @@ async def iter_work_pages(
             except HTTPException as error:
                 raise HTTPException(error.status_code, {"message": str(error.detail), "usage": usage.model_dump()}) from error
             if not page.results and page.meta.next_cursor is not None:
-                raise HTTPException(502, {"message": "O OpenAlex retornou uma página vazia antes do fim da coleta.", "usage": usage.model_dump()})
+                raise HTTPException(502, {"message": "OpenAlex returned an empty page before collection was complete.", "usage": usage.model_dump()})
             seen_cursors.add(cursor)
             usage.pages += 1
             page.usage = usage.model_copy()
@@ -284,7 +284,7 @@ def build_citation_network(response: OpenAlexResponse, search: SearchRequest) ->
         works.setdefault(work.id, work)
     ordered = list(works.values())
     if not ordered:
-        raise HTTPException(404, "Nenhum artigo corresponde aos critérios de busca. Ajuste os termos ou filtros.")
+        raise HTTPException(404, "No articles match the search criteria. Adjust the terms or filters.")
     links = []
     seen = set()
     for work in ordered:
@@ -305,7 +305,7 @@ def build_citation_network(response: OpenAlexResponse, search: SearchRequest) ->
             "cited_by_count": work.cited_by_count,
             "authors": "; ".join(dict.fromkeys(a.author.display_name for a in work.authorships if a.author and a.author.display_name)) or None,
             "institutions": "; ".join(dict.fromkeys(i.display_name for a in work.authorships for i in a.institutions if i.display_name)) or None,
-            "topic": work.primary_topic.display_name if work.primary_topic and work.primary_topic.display_name else "Sem tópico",
+            "topic": work.primary_topic.display_name if work.primary_topic and work.primary_topic.display_name else "No topic",
         })
         for work in ordered
     ]

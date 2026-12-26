@@ -13,7 +13,7 @@ export function retainLargestConnectedComponent(network: HeliosNetwork, mode = '
   }, { nodeIndices: true, edgeIndices: true, edgesView: true });
 
   if (isolated.length === network.nodeCount) {
-    throw new Error('A rede não possui nós conectados por arestas.');
+    throw new Error('The network has no nodes connected by edges.');
   }
   if (isolated.length) network.removeNodes(isolated);
   if(mode==='connected') return;

@@ -22,7 +22,7 @@ export function getNodeAttributes(network: HeliosNetwork) {
 
 export function getNodeColorMapping(network: HeliosNetwork, attribute: string, palette: string[]): NodeColorMapping {
   if (attribute !== '$index' && !getNodeAttributes(network).includes(attribute)) {
-    throw new Error('Atributo de nós indisponível para cores.');
+    throw new Error('Node attribute is unavailable for coloring.');
   }
 
   let info = network.getNodeAttributeInfo(attribute);
@@ -47,7 +47,7 @@ export function getNodeColorMapping(network: HeliosNetwork, attribute: string, p
     const activeGroups = entries.map((entry) => ({ ...entry, count: counts.get(entry.id) ?? 0 }))
       .filter((entry) => entry.count > 0)
       .sort((a, b) => b.count - a.count || a.id - b.id);
-    if (!palette.length) throw new Error('Paleta de grupos indisponível.');
+    if (!palette.length) throw new Error('Group color palette is unavailable.');
 
     // Match Helios's categorical palette capacity. This also keeps unique
     // identifier attributes (e.g. 10k labels) from creating huge color maps.
@@ -80,7 +80,7 @@ export function getNodeColorMapping(network: HeliosNetwork, attribute: string, p
       min = Math.min(min, value);
       max = Math.max(max, value);
     }
-    if (!Number.isFinite(min)) throw new Error('O atributo não contém valores numéricos válidos.');
+    if (!Number.isFinite(min)) throw new Error('The attribute contains no valid numeric values.');
     return [min, max === min ? min + 1 : max];
   }, { nodeIndices: true });
 

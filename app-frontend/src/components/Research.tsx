@@ -62,7 +62,22 @@ function session() {
   return id;
 }
 const title = (s: SearchCriteria, targets?: string[]) =>
-  [s.cited_institution_ids?.length ? "Quem cita instituições" : (s.cited_author_id || s.cited_author_ids?.length) ? "Quem cita autores" : "", targets?.length ? targets : (s.cited_author_ids || s.cited_author_id || s.cited_institution_ids),s.network_type==="similarity"?(s.similarity_method==="specter"?"SPECTER":"TF-IDF"):"Citações",s.query,s.author_ids,s.institution_ids,s.country_codes,s.address,(s.year_from||s.year_to)?(s.year_from??"…")+"–"+(s.year_to??"…"):""].flat().filter(Boolean).join(" · ");
+  [s.cited_institution_ids?.length ? "Who cites institutions" : (s.cited_author_id || s.cited_author_ids?.length) ? "Who cites authors" : "", targets?.length ? targets : (s.cited_author_ids || s.cited_author_id || s.cited_institution_ids),s.network_type==="similarity"?(s.similarity_method==="specter"?"SPECTER":"TF-IDF"):"Citations",s.query,s.author_ids,s.institution_ids,s.country_codes,s.address,(s.year_from||s.year_to)?(s.year_from??"…")+"–"+(s.year_to??"…"):""].flat().filter(Boolean).join(" · ");
+
+const stageLabels: Record<string, string> = {
+  'Verificação': 'Checking', 'Coleta': 'Collecting', 'Construção da rede': 'Building network',
+  'Infomap': 'Infomap', 'Tokenização': 'Tokenizing', 'Atualizando palavras-chave': 'Updating keywords',
+  'Concluída': 'Completed', 'Na fila': 'Queued', 'Interrompida': 'Interrupted',
+  'Interrompida • retome a coleta': 'Interrupted · resume collection',
+  'Coleta concluída': 'Collection complete', 'Preparando artigos e interseções': 'Preparing articles and intersections',
+  'Vetorização': 'Vectorizing', 'Coleta de trabalhos citados': 'Collecting cited works',
+  'Coleta de artigos citantes': 'Collecting citing articles',
+};
+function displayStage(stage: string): string {
+  if (stage.startsWith('Aguardando ')) return stage.replace('Aguardando ', 'Waiting ');
+  if (stage.startsWith('Cosseno')) return stage.replace('Cosseno', 'Cosine similarity');
+  return stageLabels[stage] ?? stage;
+}
 
 const working = (j: Job) => ["running", "queued"].includes(j.status);
 export default function Research({
@@ -134,7 +149,7 @@ export default function Research({
       throw Error(
         typeof d.detail === "string"
           ? d.detail
-          : "Confira os parâmetros da análise e a conexão com o servidor.",
+          : "Check the analysis parameters and server connection.",
       );
     }
     return r;
@@ -270,54 +285,54 @@ export default function Research({
         className="vh"
         role="dialog"
         aria-modal="true"
-        aria-label="Coletas e análises"
+        aria-label="Collections and analyses"
       >
         <header>
-          <strong>Vertex / Coletas e análises</strong>
-          <button onClick={close}>Fechar ×</button>
+          <strong>Vertex / Collections and analyses</strong>
+          <button onClick={close}>Close ×</button>
         </header>
         <div className="vh-body">
           <aside>
             <button className={!job ? "chosen" : ""} disabled={pending || jobs.some(working)} onClick={() => choose()}>
-              Pesquisa atual
+              Current search
             </button>
-            <h3>Histórico local</h3>
-            {!jobs.length && <p>As coletas persistentes aparecerão aqui.</p>}
+            <h3>Local history</h3>
+            {!jobs.length && <p>Saved collections will appear here.</p>}
             {jobs.map((j) => (
               <button
                 key={j.id}
                 className={id === j.id ? "chosen" : ""}
                 onClick={() => choose(j)}
               >
-                {j.subset ? "Sub-rede · " : ""}
+                {j.subset ? "Subnetwork · " : ""}
                 {title(j.search, j.cited_target_labels)}
                 <small>
-                  {new Date(j.created).toLocaleString("pt-BR")} · {j.stage} ·{" "}
+                  {new Date(j.created).toLocaleString("en-US")} · {displayStage(j.stage)} ·{" "}
                   {j.collected}/{j.total} · t = {j.settings.markov} ·{" "}
-                  {j.clusters ?? "…"} grupos
+                  {j.clusters ?? "…"} groups
                 </small>
               </button>
             ))}
           </aside>
           <article>
-            {!id && jobs.some(working) && <p>Selecione a coleta em andamento no histórico para acompanhar o progresso.</p>}
+            {!id && jobs.some(working) && <p>Select the running collection in the history to track progress.</p>}
             {err && <p role="alert">{err}</p>}
             <h2>
               {job
                 ? title(job.search, job.cited_target_labels)
                 : draft
                   ? draftName || title(draft)
-                  : "Configurações e histórico"}
+                  : "Settings and history"}
             </h2>
             {job && (
               <>
                 <p>
-                  {job.stage} · {job.total > 0 ? `${job.collected} de ${job.total} trabalhos` : `${job.collected} trabalhos nesta etapa · total ainda desconhecido`} ·{" "}
-                  {job.pages} {job.pages===1?"página":"páginas"}
+                  {displayStage(job.stage)} · {job.total > 0 ? `${job.collected} of ${job.total} works` : `${job.collected} works in this stage · total still unknown`} ·{" "}
+                  {job.pages} {job.pages===1?"page":"pages"}
                   {job.usage?.requests != null &&
                     " · " +
                       job.usage.requests +
-                      " requisições na sessão"}
+                      " requests this session"}
                 </p>
                 <progress
                   max={job.stage === "Tokenização" ? job.n : job.total || 1}
@@ -327,12 +342,12 @@ export default function Research({
                 />
                 {job.error && <p role="alert">{job.error}</p>}
                 {working(job)
-                  ? button("Pausar", async () => {
+                  ? button("Pause", async () => {
                       await request(base + "/pause", {});
                       await refresh();
                     })
-                  : button("Excluir coleta", async () => {
-                      if (confirm("Excluir esta coleta e os arquivos dela?")) {
+                  : button("Delete collection", async () => {
+                      if (confirm("Delete this collection and its files?")) {
                         await request(base, undefined, "DELETE");
                         choose();
                         await refresh();
@@ -340,23 +355,22 @@ export default function Research({
                     })}
                 {job.status === "ready" && (
                   <p>
-                    {job.n} nós analisados · {job.clusters} {job.clusters===1?"comunidade":"comunidades"} ·{" "}
-                    {job.coverage} resumos (
+                    {job.n} nodes analyzed · {job.clusters} {job.clusters===1?"community":"communities"} ·{" "}
+                    {job.coverage} abstracts (
                     {((100 * job.coverage) / job.n).toFixed(1)}%) ·{" "}
                     {job.mode.toUpperCase()}
                     <br />
-                    Corpus original com {job.edges} {similar?"pares de similaridade":"citações internas"} e{" "}
-                    {job.isolates} isolados.
+                    Original corpus with {job.edges} {similar?"similarity pairs":"internal citations"} and{" "}
+                    {job.isolates} isolated nodes.
                   </p>
                 )}
               </>
             )}
             {configuring && draft && <details>
-              <summary>{personal ? "Conta OpenAlex e saldo" : "Conta OpenAlex (opcional)"}</summary>
+              <summary>{personal ? "OpenAlex account and balance" : "OpenAlex account (optional)"}</summary>
               <fieldset disabled={pending} className="vh-accounts">
               <p>
-                Em branco usa a chave do servidor. Chaves temporárias são
-                descartadas ao fechar o painel. Use HTTPS ou localhost.
+                Leave blank to use the server key. Temporary keys are discarded when the panel closes. Use HTTPS or localhost.
               </p>
               {keys.map((k, i) => (
                 <label key={i}>
@@ -366,12 +380,12 @@ export default function Research({
                       checked={keyIndex === i}
                       onChange={() => { index(i); budget(""); }}
                     />{" "}
-                    Conta {i + 1}
+                    Account {i + 1}
                   </span>
                   <input
                     type="password"
                     autoComplete="off"
-                    placeholder="Chave do servidor"
+                    placeholder="Server key"
                     value={k}
                     onChange={(e) => {
                       index(i);
@@ -382,9 +396,9 @@ export default function Research({
                 </label>
               ))}
               <button onClick={() => setKeys([...keys, ""])}>
-                Adicionar conta
+                Add account
               </button>
-              {keys.some(k => k.trim()) && button("Consultar saldos", async () => {
+              {keys.some(k => k.trim()) && button("Check balances", async () => {
                 const info = [];
                 for (const [i, k] of keys.entries()) {
                   if (!k.trim()) continue;
@@ -393,73 +407,73 @@ export default function Research({
                       await request("/openalex/usage", undefined, "GET", k)
                     ).json();
                     info.push(
-                      "Conta " +
+                      "Account " +
                         (i + 1) +
                         " • US$ " +
                         b.daily_remaining_usd +
-                        " disponíveis de " +
+                        " available of " +
                         b.daily_budget_usd +
-                        " • usados " +
+                        " • used " +
                         b.daily_used_usd,
                     );
                   } catch {
-                    info.push("Conta " + (i + 1) + " indisponível");
+                    info.push("Account " + (i + 1) + " unavailable");
                   }
                 }
                 budget(info.join("\n"));
               })}
-                {draft && personal && !citing && button("Estimar custo (1 consulta)", async () => {
+                {draft && personal && !citing && button("Estimate cost (1 request)", async () => {
                   const x = await (
                     await request("/collections/estimate", draft)
                   ).json();
                   budget(
                     x.total +
-                      " trabalhos • " +
+                      " works • " +
                       x.pages +
-                      " páginas • ≈ US$ " +
+                      " pages • ≈ US$ " +
                       x.usd +
-                      " sem repetições ou prévia",
+                      " excluding retries or estimates",
                   );
                 })}
               {balance && <p role="status" style={{whiteSpace:"pre-line"}}>{balance}</p>}
               </fieldset>
             </details>}
-            {configuring && citing && <p>Coleta persistente: busca os trabalhos citados e seus citantes em lotes retomáveis. O custo total não pode ser estimado com precisão antes da coleta.</p>}
+            {configuring && citing && <p>Persistent collection retrieves cited works and their citing works in resumable batches. Total cost cannot be accurately estimated before collection.</p>}
             {configuring && <details open>
-              <summary>Configurações avançadas</summary>
+              <summary>Advanced settings</summary>
               <div className="vh-grid">
 
-                {menu("text", "Palavras-chave", {
-                  both: "Títulos e resumos",
-                  title: "Títulos",
-                  abstract: "Resumos",
+                {menu("text", "Keywords", {
+                  both: "Titles and abstracts",
+                  title: "Titles",
+                  abstract: "Abstracts",
                 })}
 
                 {similar ? <>
-                  {num(semantic?"specter_threshold":"tfidf_threshold","Cosseno mínimo",1)}
-                  {num("neighbors","Vizinhos por artigo",100)}
-                  {num("block","Linhas por bloco (máx.)",2048)}
-                  <small>Similaridade ponderada, sem direção. Só trabalhos com resumo formam conexões.</small>
-                </> : menu("flow", "Fluxo do Infomap", {
-                  undirected: "Não direcionado",
-                  directed: "Direcionado",
+                  {num(semantic?"specter_threshold":"tfidf_threshold","Minimum cosine similarity",1)}
+                  {num("neighbors","Neighbors per article",100)}
+                  {num("block","Rows per block (max.)",2048)}
+                  <small>Weighted, undirected similarity. Only works with abstracts form connections.</small>
+                </> : menu("flow", "Infomap flow", {
+                  undirected: "Undirected",
+                  directed: "Directed",
                 })}
-                {num("markov", "Tempo de Markov", 100)}
+                {num("markov", "Markov time", 100)}
 
-                {num("seed", "Semente", 4294967295)}
-                {num("keywords", "Palavras por grupo", 100)}
+                {num("seed", "Seed", 4294967295)}
+                {num("keywords", "Words per group", 100)}
 
               </div>
               <label>
-                Excluir termos adicionais, separados por vírgula
+                Exclude additional terms, separated by commas
                 <input
                   value={settings.ignore}
                   onChange={(e) => set({ ...settings, ignore: e.target.value })}
                 />
               </label>
-              {!draft && original && <p>Arquivo atual · {original.name}</p>}
+              {!draft && original && <p>Current file · {original.name}</p>}
               {!draft && original &&
-                button("Analisar arquivo no servidor", async () => {
+                button("Analyze file on server", async () => {
                   const { importNetworkFile } =
                     await import("../lib/importNetwork");
                   const net = await importNetworkFile(original);
@@ -472,7 +486,7 @@ export default function Research({
                       settings,
                     });
                     analyzed(
-                      new File([await r.blob()], "Análise.json", {
+                      new File([await r.blob()], "Analysis.json", {
                         type: "application/json",
                       }),
                     );
@@ -484,33 +498,33 @@ export default function Research({
             {configuring && draft && (
               <button className="vh-primary" disabled={pending} onClick={() => void action(() =>
                 start("/collections", { search: {...draft,markov_time:settings.markov}, settings })
-              )}>Iniciar nova coleta</button>
+              )}>Start new collection</button>
             )}
-            {!id && !draft && <p>Use a busca da página principal para iniciar uma coleta.</p>}
+            {!id && !draft && <p>Use the search on the main page to start a collection.</p>}
             {job && !working(job) && job.status !== "ready" && <>
-              <label>Chave pessoal para retomada (opcional)
+              <label>Personal key for resuming (optional)
                 <input type="password" autoComplete="off" value={keys[keyIndex]}
-                  placeholder="Em branco usa a conta do servidor"
+                  placeholder="Leave blank to use the server account"
                   onChange={e => setKeys(keys.map((x,i) => i === keyIndex ? e.target.value : x))} />
               </label>
-              {button("Retomar coleta", () => start(base + "/run", settings))}
+              {button("Resume collection", () => start(base + "/run", settings))}
             </>}
             {job?.status === "ready" && (
               <>
                 <button className="vh-primary" disabled={pending}
                   onClick={() => void action(() => file("view"))}>
-                  Visualizar rede no HeliosWeb
+                  View network in HeliosWeb
                 </button>
-                <h3>Exportar rede</h3>
+                <h3>Export network</h3>
                 {["json", "xnet", "csv", "xlsx", "txt", "sqlite", "jsonl"].map(
                   (k) => button(k.toUpperCase(), () => file(k)),
                 )}
                 <p>
-                  JSONL contém os artigos coletados. SQLite inclui o corpus, as frequências e os dados disponíveis dos alvos citados. PNG fica na visualização.
+                  JSONL contains collected articles. SQLite includes the corpus, frequencies and available cited-target data. PNG export is available in the visualization.
                 </p>
-                <h3>Comunidades</h3>
+                <h3>Communities</h3>
                 <input
-                  placeholder="Filtrar comunidades"
+                  placeholder="Filter communities"
                   value={filter}
                   onChange={(e) => find(e.target.value)}
                 />
@@ -532,30 +546,30 @@ export default function Research({
                 {c !== null && (
                   <>
                     <h3>{groups[c]?.name}</h3>
-                    {button("Destacar no Helios", () =>
+                    {button("Highlight in Helios", () =>
                       file("view", false, true),
                     )}
-                    {button("Visualizar sub-rede", () => file("view", true))}
-                    {button("Reclusterizar como nova coleta", () =>
+                    {button("View subnetwork", () => file("view", true))}
+                    {button("Recluster as a new collection", () =>
                       start(base + "/run?cluster=" + c, settings),
                     )}
                     {["txt", "csv", "json", "xnet", "xlsx"].map((k) =>
-                      button("Grupo " + k.toUpperCase(), () => file(k, true)),
+                      button("Group " + k.toUpperCase(), () => file(k, true)),
                     )}
                     <p>
-                      Por citações · {offset + 1} a {offset + papers.length}
+                      By citations · {offset + 1} to {offset + papers.length}
                     </p>
                     {offset > 0 &&
-                      button("Anterior", () => list(c, offset - 50))}
+                      button("Previous", () => list(c, offset - 50))}
                     {offset + 50 < groups[c]?.size &&
-                      button("Próxima", () => list(c, offset + 50))}
+                      button("Next", () => list(c, offset + 50))}
                     {papers.map((p) => (
                       <details key={p.id}>
                         <summary>
                           {p.title || p.id} · {p.publication_year} ·{" "}
-                          {p.cited_by_count} citações
+                          {p.cited_by_count} citations
                         </summary>
-                        <p>{p.abstract || "Sem resumo"}</p>
+                        <p>{p.abstract || "No abstract"}</p>
                         <a
                           href={
                             p.doi?.startsWith("https://doi.org/") ? p.doi : p.id
@@ -563,7 +577,7 @@ export default function Research({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Abrir trabalho
+                          Open work
                         </a>
                       </details>
                     ))}

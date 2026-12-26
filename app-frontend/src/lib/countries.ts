@@ -12,7 +12,7 @@ QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ
 TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ
 VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`.split(/\s+/);
 
-const names = new Intl.DisplayNames('pt-BR', { type: 'region' });
+const names = new Intl.DisplayNames('en-US', { type: 'region' });
 
 export const countries = codes.map((code) => ({ code, name: names.of(code) ?? code }))
-  .sort((left, right) => left.name.localeCompare(right.name, 'pt-BR'));
+  .sort((left, right) => left.name.localeCompare(right.name, 'en-US'));

@@ -167,7 +167,7 @@ def test_all_isolated_papers_return_error_instead_of_an_empty_network(monkeypatc
     stream = events(client.post("/api/networks/search", json={"query": "graph"}))
     assert stream[-1]["type"] == "error"
     assert stream[-1]["status"] == 422
-    assert "não possui nós conectados" in stream[-1]["message"]
+    assert "no nodes connected" in stream[-1]["message"]
     assert not any(event["type"] == "network" for event in stream)
 
 
@@ -665,5 +665,5 @@ def test_citing_similarity_limit_includes_source_works(monkeypatch):
     monkeypatch.setattr(importlib.import_module('app.main'), 'MAX_SIMILARITY_PAPERS', 2)
     stream = events(client.post('/api/networks/search', json={'cited_author_ids': ['A1'], 'network_type': 'similarity'}))
     assert stream[-1]['status'] == 422
-    assert 'incluindo trabalhos citados e citantes' in stream[-1]['message']
+    assert 'including cited and citing works' in stream[-1]['message']
     assert not any(event['type'] == 'network' for event in stream)

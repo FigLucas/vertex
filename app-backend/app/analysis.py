@@ -12,7 +12,7 @@ class AnalysisRequest(BaseModel):
 def analyze_network(request: AnalysisRequest) -> dict:
     graph = network_to_graph(request.network)
     if graph.vcount() > 2000:
-        raise HTTPException(422, "A análise de intermediação aceita até 2.000 nós. Para redes maiores, restrinja a pesquisa.")
+        raise HTTPException(422, "Betweenness analysis supports up to 2,000 nodes. Narrow the search for larger networks.")
     # Count paths ignoring edge direction and weights: bibliographic associations,
     # not probabilities or distances. Collapse parallel links for stability.
     simple = graph.as_undirected().simplify()

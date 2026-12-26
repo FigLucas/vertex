@@ -31,7 +31,7 @@ export default function SearchEntityField({ entity, label, placeholder, value, o
         if (!controller.signal.aborted) setLookup({ query, suggestions });
       } catch (error) {
         if (!controller.signal.aborted) {
-          setLookup({ query, error: error instanceof Error && error.name !== 'TypeError' ? error.message : 'Não foi possível consultar as sugestões.' });
+          setLookup({ query, error: error instanceof Error && error.name !== 'TypeError' ? error.message : 'Could not fetch suggestions.' });
         }
       }
     }, 350);
@@ -60,14 +60,14 @@ export default function SearchEntityField({ entity, label, placeholder, value, o
         }}
       />
       <div id={`${id}-status`} className="filter-status" role="status">
-        {atLimit && `Limite de ${maxSelections} seleções atingido.`}
+        {atLimit && `Selection limit of ${maxSelections} reached.`}
         {query.length === 1 && 'Digite pelo menos dois caracteres.'}
         {query.length >= 2 && (current?.error ?? (suggestions
-          ? (suggestions.length ? 'Selecione uma sugestão.' : 'Nenhuma nova sugestão encontrada.')
-          : 'Buscando sugestões…'))}
+          ? (suggestions.length ? 'Select a suggestion.' : 'No new suggestions found.')
+          : 'Searching for suggestions…'))}
       </div>
       {suggestions && suggestions.length > 0 && (
-        <ul className="entity-suggestions" aria-label={`Sugestões de ${label.toLowerCase()}`}>
+        <ul className="entity-suggestions" aria-label={`Suggestions for ${label.toLowerCase()}`}>
           {suggestions.map((suggestion) => (
             <li key={suggestion.id}>
               <button type="button" onClick={() => {
@@ -83,7 +83,7 @@ export default function SearchEntityField({ entity, label, placeholder, value, o
         </ul>
       )}
       <SearchSelections
-        label={`${label} · seleções`}
+        label={`${label} · selections`}
         items={value.selected.map(({ id, display_name, hint }) => ({ id, name: display_name, hint: hint || id.split('/').at(-1) }))}
         onRemove={(id) => {
           onChange({ ...value, selected: value.selected.filter((suggestion) => suggestion.id !== id) });

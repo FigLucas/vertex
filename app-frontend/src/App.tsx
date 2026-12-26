@@ -91,7 +91,7 @@ export default function App() {
         disabled={status === "loading"}
         onClick={() => { prepare(null); open(true); }}
       >
-        Coletas e análises
+        Collections and analyses
       </button>
       {panel && (
         <Research

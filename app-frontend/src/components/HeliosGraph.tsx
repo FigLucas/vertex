@@ -29,6 +29,8 @@ type HeliosGraphProps = {
   onProgress: (progress: SearchProgress) => void;
 };
 
+const displayNetworkLabel = (label: string) => ({ 'Trabalho citado': 'Cited work', 'Artigo citante': 'Citing article', 'Citado e citante': 'Cited and citing', 'Sem valor': 'No value', 'Sem tópico': 'No topic' }[label] ?? label);
+
 export default function HeliosGraph({ ref, ready, source, stats, onReady, onError, onProgress }: HeliosGraphProps) {
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<Helios | null>(null);
@@ -78,11 +80,11 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
       updateFilters();
     },
     async exportNetwork() {
-      if (!view.current?.network) throw new Error('A rede ainda não está disponível.');
+      if (!view.current?.network) throw new Error('The network is not yet available.');
       return exportNetworkJSON(view.current.network);
     },
     async exportImage() {
-      if (!view.current || !backgroundCanvas.current) throw new Error('A visualização ainda não está disponível.');
+      if (!view.current || !backgroundCanvas.current) throw new Error('The visualization is not yet available.');
       const background = copyNetworkBackground(backgroundCanvas.current);
       const network = await view.current.exportFigureBlob({
         format: 'png',
@@ -125,11 +127,11 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
     const endpoint=collection?`/api/collections/${collection}/works/${workId}`:`/api/works/${workId}`;
     fetch(endpoint, { signal: controller.signal,headers:collection?{'X-Vertex-Session':localStorage.getItem('vh.session')||''}:{} })
       .then(async (response) => {
-        if (!response.ok) throw new Error('Não foi possível consultar os detalhes no OpenAlex.');
+        if (!response.ok) throw new Error('Could not retrieve details from OpenAlex.');
         return response.json() as Promise<{ title?: string | null; doi?: string | null; abstract?: string | null; landing_page_url?: string | null }>;
       })
       .then((details) => setArticle((current) => current?.id === article.id ? { ...current, title: details.title || current.title, doi: details.doi || current.doi, abstract: details.abstract || current.abstract, landingPage: details.landing_page_url || current.landingPage } : current))
-      .catch(() => { if (!controller.signal.aborted) setArticleError('Não foi possível obter os detalhes. Exibindo os dados disponíveis na rede.'); })
+      .catch(() => { if (!controller.signal.aborted) setArticleError('Could not retrieve details. Showing the data available in the network.'); })
       .finally(() => { if (!controller.signal.aborted) setArticleLoading(false); });
     return () => controller.abort();
   }, [article?.id]);
@@ -153,8 +155,8 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
       setNodeColors(mapping);
       setAttributeError('');
     } catch (error) {
-      console.error('Não foi possível aplicar o atributo.', error);
-      setAttributeError('Não foi possível aplicar este atributo. Escolha outro atributo.');
+      console.error('Could not apply the attribute.', error);
+      setAttributeError('Could not apply this attribute. Choose another attribute.');
     }
   }
 
@@ -170,7 +172,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
     function handleContextLost(event: Event) {
       event.preventDefault();
       contextLost = true;
-      if (!cancelled) onError('O navegador perdeu o contexto gráfico. Tente abrir a rede novamente.');
+      if (!cancelled) onError('The browser lost its graphics context. Try opening the network again.');
     }
 
     host.addEventListener('webglcontextlost', handleContextLost, true);
@@ -322,10 +324,10 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
       } catch (error) {
         instance?.destroy();
         if (!cancelled) {
-          console.error('Não foi possível iniciar o Helios.', error);
+          console.error('Could not start Helios.', error);
           onError(source.kind !== 'demo' && !networkLoaded && error instanceof Error
             ? error.message
-            : 'Não foi possível iniciar a visualização. Confira sua conexão e o suporte a WebGPU ou WebGL2.');
+            : 'Could not start the visualization. Check your connection and WebGPU or WebGL2 support.');
         }
       }
     }
@@ -349,59 +351,58 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
         ref={container}
         className="helios-host"
         role="img"
-        aria-label={`Rede 3D ${networkSourceName(source)}${stats ? `, com ${stats.nodeCount} nós e ${stats.edgeCount} arestas` : ''}`}
+        aria-label={`3D network ${networkSourceName(source)}${stats ? `, with ${stats.nodeCount} nodes and ${stats.edgeCount} edges` : ''}`}
         aria-describedby="network-description"
       />
       <p id="network-description" className="sr-only">
-        {source.kind === 'search' ? 'Rede de artigos do OpenAlex conectados e agrupados pelo modelo.' : source.kind === 'cluster' ? 'Rede clusterizada recebida pela API.' : source.kind === 'file' ? 'Rede importada do arquivo selecionado.' : 'Exemplo oficial de rede small-world.'} {hasRoles ? 'Os trabalhos selecionados têm nós maiores com contorno claro; os citantes têm nós menores.' : 'Os nós têm tamanho uniforme.'} Arraste para girar a rede em três dimensões,
-        use Shift e arraste para deslocar, e use a roda do mouse ou dois dedos para ampliar. Clique em um nó para ver os detalhes do artigo.
+        {source.kind === 'search' ? 'OpenAlex articles connected and grouped by the model.' : source.kind === 'cluster' ? 'Clustered network received from the API.' : source.kind === 'file' ? 'Network imported from the selected file.' : 'Official small-world network example.'} {hasRoles ? 'Selected works have larger nodes with light outlines; citing works have smaller nodes.' : 'Nodes have uniform size.'} Drag to rotate the network in three dimensions; hold Shift and drag to pan; use the mouse wheel or two fingers to zoom. Click a node to view article details.
       </p>
-      {ready && !article && <p className="article-hint">Clique em um artigo para ver os detalhes.</p>}
-      {targetMatches && targetMatches.count === 0 && <p className="citation-empty-notice" role="status">{targetMode === 'common' && selectedTargets.length < 2 ? 'Selecione pelo menos dois autores ou instituições para ver trabalhos em conjunto.' : 'Nenhum artigo corresponde à seleção nesta rede.'}</p>}
-      {article && <aside className="article-details" aria-label="Detalhes do artigo">
-        <button className="article-details-close" type="button" onClick={() => { setArticle(null); setArticleLoading(false); setArticleError(''); }} aria-label="Fechar detalhes">×</button>
-        <h2>Detalhes do artigo</h2>
-        <h3>{article.title || 'Título indisponível'}</h3>
-        {articleLoading && <p role="status">Buscando detalhes no OpenAlex…</p>}
+      {ready && !article && <p className="article-hint">Click an article to view its details.</p>}
+      {targetMatches && targetMatches.count === 0 && <p className="citation-empty-notice" role="status">{targetMode === 'common' && selectedTargets.length < 2 ? 'Select at least two authors or institutions to view shared works.' : 'No articles match the selection in this network.'}</p>}
+      {article && <aside className="article-details" aria-label="Article details">
+        <button className="article-details-close" type="button" onClick={() => { setArticle(null); setArticleLoading(false); setArticleError(''); }} aria-label="Close details">×</button>
+        <h2>Article details</h2>
+        <h3>{article.title || 'Title unavailable'}</h3>
+        {articleLoading && <p role="status">Fetching details from OpenAlex…</p>}
         {articleError && <p role="status">{articleError}</p>}
-        {article.networkRole && <p><strong>Papel na rede:</strong> {article.networkRole}</p>}
-        {article.citationTargets && <p><strong>Autores/instituições relacionados:</strong> {article.citationTargets}</p>}
-        <p><strong>DOI:</strong> {article.doi || 'Não disponível'}</p>
-        {doiUrl(article.doi) && <p><a href={doiUrl(article.doi)!} target="_blank" rel="noopener noreferrer">Abrir artigo pelo DOI ↗</a></p>}
-        {safeWebUrl(article.landingPage) && <p><a href={safeWebUrl(article.landingPage)!} target="_blank" rel="noopener noreferrer">Abrir página do artigo ↗</a></p>}
-        {openAlexWorkId(article.id) && <p><a href={`https://openalex.org/${openAlexWorkId(article.id)}`} target="_blank" rel="noopener noreferrer">Ver registro no OpenAlex ↗</a></p>}
-        <h4>Resumo</h4><p className="article-abstract">{article.abstract || (articleLoading ? 'Buscando…' : 'Resumo não disponível.')}</p>
+        {article.networkRole && <p><strong>Network role:</strong> {displayNetworkLabel(article.networkRole)}</p>}
+        {article.citationTargets && <p><strong>Related authors/institutions:</strong> {article.citationTargets}</p>}
+        <p><strong>DOI:</strong> {article.doi || 'Not available'}</p>
+        {doiUrl(article.doi) && <p><a href={doiUrl(article.doi)!} target="_blank" rel="noopener noreferrer">Open article via DOI ↗</a></p>}
+        {safeWebUrl(article.landingPage) && <p><a href={safeWebUrl(article.landingPage)!} target="_blank" rel="noopener noreferrer">Open article page ↗</a></p>}
+        {openAlexWorkId(article.id) && <p><a href={`https://openalex.org/${openAlexWorkId(article.id)}`} target="_blank" rel="noopener noreferrer">View record on OpenAlex ↗</a></p>}
+        <h4>Abstract</h4><p className="article-abstract">{article.abstract || (articleLoading ? 'Searching…' : 'Abstract not available.')}</p>
       </aside>}
       <details className="edge-controls" open={hasRoles || undefined}>
-        <summary>Aparência</summary>
+        <summary>Appearance</summary>
         <fieldset disabled={!ready}>
-          <legend>Visualização</legend>
+          <legend>Display</legend>
           <label htmlFor="network-background">
-            Fundo da rede
+            Network background
             <select id="network-background" value={backgroundMode} onChange={(event) => setBackgroundMode(event.target.value as NetworkBackground)}>
-              <option value="default">Padrão (espacial)</option>
-              <option value="white">Branco</option>
+              <option value="default">Default (space)</option>
+              <option value="white">White</option>
             </select>
           </label>
-          <p className="attribute-description">A imagem exportada usa o fundo ativo.</p>
+          <p className="attribute-description">The exported image uses the current background.</p>
         </fieldset>
         <fieldset disabled={!ready}>
-          <legend>Nós</legend>
+          <legend>Nodes</legend>
           <label htmlFor="node-attribute">
-            Atributo dos nós
+            Node attribute
             <select id="node-attribute" value={nodeAttribute} onChange={(event) => applyNodeAttribute(event.target.value)}>
-              <option value="$index">Índice (padrão Helios)</option>
-              {nodeAttributes.map((attribute) => <option key={attribute} value={attribute}>{attribute === 'PapelNaRede' ? 'Papel na rede (citado ou citante)' : attribute === 'AlvosCitados' ? 'Autores/instituições relacionados' : attribute === 'ComunidadeInfomap' ? 'Cluster (Infomap)' : attribute === 'ClusterName' ? 'Nome do cluster' : attribute}</option>)}
+              <option value="$index">Index (Helios default)</option>
+              {nodeAttributes.map((attribute) => <option key={attribute} value={attribute}>{attribute === 'PapelNaRede' ? 'Network role (cited or citing)' : attribute === 'AlvosCitados' ? 'Related authors/institutions' : attribute === 'ComunidadeInfomap' ? 'Cluster (Infomap)' : attribute === 'ClusterName' ? 'Cluster name' : attribute}</option>)}
             </select>
           </label>
-          {hasRoles && <div className="citation-role-legend" aria-label="Legenda do papel dos artigos">
-            <strong>Papel do artigo</strong>
-            <span><i className="citation-role-source" aria-hidden="true" /> Trabalho selecionado (também pode ser citante)</span>
-            <span><i className="citation-role-citer" aria-hidden="true" /> Artigo citante</span>
+          {hasRoles && <div className="citation-role-legend" aria-label="Article role legend">
+            <strong>Article role</strong>
+            <span><i className="citation-role-source" aria-hidden="true" /> Selected work (may also be a citing work)</span>
+            <span><i className="citation-role-citer" aria-hidden="true" /> Citing article</span>
           </div>}
           {!!targetIndex?.targets.length && <div className="citation-target-filter">
-            <strong>Mostrar artigos relacionados a</strong>
-            <div className="citation-target-options" role="group" aria-label="Autores ou instituições selecionados">
+            <strong>Show articles related to</strong>
+            <div className="citation-target-options" role="group" aria-label="Selected authors or institutions">
               {targetIndex.targets.map(target => <label key={target.id} className="citation-target-option">
                 <input type="checkbox" checked={selectedTargets.includes(target.id)} onChange={(event) => {
                   const next = event.target.checked ? [...selectedTargets, target.id] : selectedTargets.filter(id => id !== target.id);
@@ -409,61 +410,61 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
                 }} /> <span>{target.label}</span>
               </label>)}
             </div>
-            <label htmlFor="citation-target-mode">Combinar selecionados
+            <label htmlFor="citation-target-mode">Combine selections
               <select id="citation-target-mode" value={targetMode} onChange={(event) => applyTargetSelection(selectedTargets, event.target.value as TargetMode)}>
-                <option value="any">Qualquer um dos selecionados</option>
-                <option value="all">Todos os selecionados</option>
-                <option value="common" disabled={!targetIndex.supportsCommon}>Trabalhos em conjunto e seus citantes</option>
+                <option value="any">Any selection</option>
+                <option value="all">All selections</option>
+                <option value="common" disabled={!targetIndex.supportsCommon}>Shared works and their citing articles</option>
               </select>
             </label>
-            {!targetIndex.supportsCommon && <p className="attribute-description">Gere a rede novamente para identificar trabalhos em conjunto.</p>}
+            {!targetIndex.supportsCommon && <p className="attribute-description">Generate the network again to identify shared works.</p>}
             {targetMatches && <p className="attribute-description" role="status">{targetMode === 'common' && selectedTargets.length < 2
-              ? 'Selecione pelo menos dois autores ou instituições para ver trabalhos em conjunto.'
-              : `${targetMatches.count.toLocaleString('pt-BR')} artigos correspondem à seleção na rede completa.`}</p>}
-            <p className="attribute-description">Em “todos”, cada artigo pode estar relacionado a trabalhos diferentes. Em “trabalhos em conjunto”, ele deve ser um trabalho comum ou citá-lo. Os clusters e contagens da legenda são calculados na rede completa.</p>
+              ? 'Select at least two authors or institutions to view shared works.'
+              : `${targetMatches.count.toLocaleString('en-US')} articles match the selection in the full network.`}</p>}
+            <p className="attribute-description">Under “all”, an article may relate to different works. Under “shared works”, it must be a shared work or cite one. Clusters and legend counts are calculated for the full network.</p>
           </div>}
-          {nodeAttribute === 'PapelNaRede' && <p className="attribute-description">Os trabalhos dos autores ou instituições selecionados aparecem em dourado; os artigos citantes, em azul. Roxo indica trabalhos que são citados e também citantes.</p>}
-          {nodeAttribute === 'AlvosCitados' && <p className="attribute-description">Cada cor identifica os alvos associados; combinações indicam trabalhos relacionados a mais de um alvo. A identificação depende dos metadados do OpenAlex. Para ver comunidades, selecione Cluster (Infomap).</p>}
+          {nodeAttribute === 'PapelNaRede' && <p className="attribute-description">Works by selected authors or institutions appear in gold; citing articles appear in blue. Purple indicates works that are both cited and citing.</p>}
+          {nodeAttribute === 'AlvosCitados' && <p className="attribute-description">Each color identifies related targets; combinations indicate works related to multiple targets. Identification depends on OpenAlex metadata. Select Cluster (Infomap) to view communities.</p>}
           {attributeError && <p className="attribute-error" role="alert">{attributeError}</p>}
           <div className="attribute-description" role="status">
             {nodeColors?.range
-              ? nodeAttribute === '$index' ? 'Cores pelo índice dos nós.' : 'Escala contínua: valores próximos recebem cores próximas.'
-              : nodeColors && `${nodeColors.groupCount.toLocaleString('pt-BR')} grupos por ${nodeAttribute === 'ComunidadeInfomap' ? 'cluster do Infomap' : nodeAttribute}.`}
+              ? nodeAttribute === '$index' ? 'Colors by node index.' : 'Continuous scale: similar values receive similar colors.'
+              : nodeColors && `${nodeColors.groupCount.toLocaleString('en-US')} grupos por ${nodeAttribute === 'ComunidadeInfomap' ? 'cluster do Infomap' : nodeAttribute}.`}
           </div>
           {!!nodeColors?.groups.length && (
             <>
-              {nodeColors.groupCount > 18 && <p className="attribute-description">Os 18 grupos mais frequentes têm cores próprias; os demais aparecem em “Outros”.</p>}
-              <ul className="group-legend" aria-label={`Grupos por ${nodeAttribute}`}>
+              {nodeColors.groupCount > 18 && <p className="attribute-description">The 18 largest groups have their own colors; remaining groups appear under “Others”.</p>}
+              <ul className="group-legend" aria-label={`Groups by ${nodeAttribute}`}>
                 {nodeColors.groups.map((group, index) => (
                   <li key={index}>
                     <span className="group-swatch" style={{ backgroundColor: group.color }} aria-hidden="true" />
-                    <span className="group-name">{group.label}</span>
-                    <span className="group-count">{group.count.toLocaleString('pt-BR')}</span>
+                    <span className="group-name">{displayNetworkLabel(group.label)}</span>
+                    <span className="group-count">{group.count.toLocaleString('en-US')}</span>
                   </li>
                 ))}
               </ul>
             </>
           )}
           {nodeAttribute !== '$index' && nodeColors?.range && (
-            <p className="attribute-range">{nodeColors.range[0].toLocaleString('pt-BR', { maximumFractionDigits: 3 })} — {nodeColors.range[1].toLocaleString('pt-BR', { maximumFractionDigits: 3 })}</p>
+            <p className="attribute-range">{nodeColors.range[0].toLocaleString('en-US', { maximumFractionDigits: 3 })} — {nodeColors.range[1].toLocaleString('en-US', { maximumFractionDigits: 3 })}</p>
           )}
         </fieldset>
         <fieldset disabled={!ready}>
-          <legend>Arestas</legend>
+          <legend>Edges</legend>
           <label>
-            Cor
+            Color
             <select value={edgeColorMode} onChange={(event) => {
               const mode = event.target.value as 'nodes' | 'fixed';
               setEdgeColorMode(mode);
               applyEdgeColor(mode);
             }}>
-              <option value="nodes">Cores dos nós (Helios)</option>
-              <option value="fixed">Cor única</option>
+              <option value="nodes">Node colors (Helios)</option>
+              <option value="fixed">Single color</option>
             </select>
           </label>
           {edgeColorMode === 'fixed' && (
             <label>
-              Cor das arestas
+              Edge color
               <input type="color" value={fixedEdgeColor} onChange={(event) => {
                 setFixedEdgeColor(event.target.value);
                 applyEdgeColor('fixed', event.target.value);
@@ -471,7 +472,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
             </label>
           )}
           <label htmlFor="edge-width">
-            <span>Espessura <output htmlFor="edge-width">{edgeWidth.toLocaleString('pt-BR')}×</output></span>
+            <span>Thickness <output htmlFor="edge-width">{edgeWidth.toLocaleString('en-US')}×</output></span>
             <input id="edge-width" type="range" min="0.25" max="4" step="0.25" value={edgeWidth} onChange={(event) => {
               const width = Number(event.target.value);
               setEdgeWidth(width);
@@ -479,7 +480,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
             }} />
           </label>
           <label htmlFor="edge-opacity">
-            <span>Opacidade <output htmlFor="edge-opacity">{Math.round(edgeOpacity * 100)}%</output></span>
+            <span>Opacity <output htmlFor="edge-opacity">{Math.round(edgeOpacity * 100)}%</output></span>
             <input id="edge-opacity" type="range" min="0" max="1" step="0.05" value={edgeOpacity} onChange={(event) => {
               const opacity = Number(event.target.value);
               setEdgeOpacity(opacity);
@@ -494,7 +495,7 @@ export default function HeliosGraph({ ref, ready, source, stats, onReady, onErro
         disabled={!ready}
         onClick={() => view.current?.frameNetwork({ animate: false })}
       >
-        Enquadrar rede
+        Fit network
       </button>
     </>
   );

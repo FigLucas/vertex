@@ -6,7 +6,7 @@ export async function suggestSearchEntities(entity: SearchEntity, query: string,
   const response = await fetch(`/api/networks/search/suggestions/${entity}?${params}`, { signal });
   if (!response.ok) {
     const data: { detail?: unknown } | null = await response.json().catch(() => null);
-    throw new Error(typeof data?.detail === 'string' ? data.detail : 'Não foi possível consultar as sugestões no OpenAlex.');
+    throw new Error(typeof data?.detail === 'string' ? data.detail : 'Could not fetch suggestions from OpenAlex.');
   }
   return response.json();
 }

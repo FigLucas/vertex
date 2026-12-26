@@ -35,7 +35,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Vertex API",
     version="0.1.0",
-    description="API para busca de papers no OpenAlex e geração de redes com machine learning.",
+    description="API for searching OpenAlex publications and generating networks using machine learning.",
     lifespan=lifespan,
 )
 
@@ -54,7 +54,7 @@ def cluster_network(request: ClusterRequest) -> NetworkData:
         graph = network_to_graph(request.network)
         graph.delete_vertices([index for index, degree in enumerate(graph.degree(mode="all")) if degree == 0])
         if graph.vcount() == 0:
-            raise HTTPException(422, "A rede não possui nós conectados por arestas. Nenhuma rede foi gerada.")
+            raise HTTPException(422, "The network has no nodes connected by edges. No network was generated.")
         result = apply_bardosova(
             graph, weights=request.weights,
             use_major_component=request.use_major_component, markov_time=request.markov_time,
@@ -65,7 +65,7 @@ def cluster_network(request: ClusterRequest) -> NetworkData:
         logger.exception("Falha ao clusterizar a rede.")
         raise HTTPException(
             status_code=503,
-            detail="O modelo está indisponível. Verifique os recursos NLTK no backend.",
+            detail="The model is unavailable. Check NLTK resources in the backend.",
         ) from error
     result["markov_time"] = request.markov_time
     result.vs["ComunidadeInfomap"] = [f"{index} · {name}" for index, name in zip(result.vs["ClusterIndex"], result.vs["ClusterName"])]
@@ -109,9 +109,9 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
                     source_works.setdefault(work.id, work)
                 yield progress_event("collecting_author", len(source_works), max(source_expected, len(source_works)), usage=usage)
             if len(source_works) < source_expected:
-                raise HTTPException(502, "A coleta dos trabalhos citados ficou incompleta. Nenhuma rede parcial foi gerada.")
+                raise HTTPException(502, "Collection of cited works was incomplete. No partial network was generated.")
             if not source_works:
-                raise HTTPException(404, "Nenhum trabalho dos autores ou instituições selecionados foi encontrado no OpenAlex.")
+                raise HTTPException(404, "No works by the selected authors or institutions were found in OpenAlex.")
             source_work_count = len(source_works)
             source_ids = [work_id.rsplit("/", 1)[-1] for work_id in source_works]
             citing_search = search.model_copy(update={"cited_author_id": None, "cited_author_ids": None, "cited_institution_ids": None})
@@ -129,10 +129,10 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
                         batch_results.add(work.id)
                         works.setdefault(work.id, work)
                     if search.network_type == "similarity" and len(works) > MAX_SIMILARITY_PAPERS:
-                        raise HTTPException(422, f"Mais de {MAX_SIMILARITY_PAPERS} artigos citantes encontrados. Restrinja a busca por ano ou tópico para gerar a rede de similaridade.")
+                        raise HTTPException(422, f"More than {MAX_SIMILARITY_PAPERS} citing articles were found. Narrow the search by year or topic to generate a similarity network.")
                     yield progress_event("collecting_citers", len(works), None, usage=usage)
                 if len(batch_results) < batch_expected:
-                    raise HTTPException(502, "A coleta dos artigos citantes ficou incompleta. Nenhuma rede parcial foi gerada.")
+                    raise HTTPException(502, "Collection of citing articles was incomplete. No partial network was generated.")
             citing_count = len(works)
             referenced = {reference.rsplit("/", 1)[-1] for work in works.values() for reference in work.referenced_works}
             included_sources = {work_id: work for work_id, work in source_works.items()
@@ -142,7 +142,7 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
             for work_id, work in included_sources.items():
                 works.setdefault(work_id, work)
             if search.network_type == "similarity" and len(works) > MAX_SIMILARITY_PAPERS:
-                raise HTTPException(422, f"A rede de similaridade aceita até {MAX_SIMILARITY_PAPERS} artigos no total, incluindo trabalhos citados e citantes. Restrinja os artigos citantes por ano ou tópico.")
+                raise HTTPException(422, f"The similarity network supports up to {MAX_SIMILARITY_PAPERS} articles in total, including cited and citing works. Narrow the citing articles by year or topic.")
             expected = len(works)
         else:
             yield progress_event("collecting", 0)
@@ -155,12 +155,12 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
                     usage = page.usage
                 expected = max(expected, page.meta.count)
                 if search.network_type == "similarity" and expected > MAX_SIMILARITY_PAPERS:
-                    raise HTTPException(422, f"A rede de similaridade aceita até {MAX_SIMILARITY_PAPERS} artigos. Restrinja a busca com filtros.")
+                    raise HTTPException(422, f"The similarity network supports up to {MAX_SIMILARITY_PAPERS} articles. Narrow the search using filters.")
                 for work in page.results:
                     works.setdefault(work.id, work)
                 yield progress_event("collecting", len(works), max(expected, len(works)), usage=usage)
             if len(works) < expected:
-                raise HTTPException(502, f"Coleta incompleta: {len(works)} de {expected} artigos. Nenhuma rede parcial foi gerada; tente novamente.")
+                raise HTTPException(502, f"Incomplete collection: {len(works)} of {expected} articles. No partial network was generated; please try again.")
         yield progress_event("building", usage=usage)
         papers = OpenAlexResponse(meta=OpenAlexMeta(count=len(works), next_cursor=None), results=list(works.values()))
         builder = build_similarity_network if search.network_type == "similarity" else build_citation_network
@@ -168,7 +168,7 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
         if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
             annotate_citation_targets(network, source_works, citing_works, search)
         if search.network_type == "similarity" and not network.links:
-            raise HTTPException(422, "Nenhuma conexão de similaridade foi encontrada. Tente outra consulta ou outros filtros; os artigos precisam ter resumo.")
+            raise HTTPException(422, "No similarity connections were found. Try another query or filters; articles must have abstracts.")
         if search.cited_author_id or search.cited_author_ids or search.cited_institution_ids:
             network.graph["cited_institution_work_count" if search.cited_institution_ids else "cited_author_work_count"] = source_work_count
             network.graph["citing_work_count"] = citing_count
@@ -193,7 +193,7 @@ async def search_events(search: SearchRequest, api_key: str) -> AsyncIterator[st
         yield json.dumps({"type": "error", "status": error.status_code, "usage": usage.model_dump(), **detail}, ensure_ascii=False) + "\n"
     except Exception:
         logger.exception("Falha durante a geração completa da rede.")
-        yield json.dumps({"type": "error", "status": 500, "message": "Não foi possível concluir a geração da rede. Nenhum resultado parcial foi apresentado."}, ensure_ascii=False) + "\n"
+        yield json.dumps({"type": "error", "status": 500, "message": "Network generation could not be completed. No partial result was returned."}, ensure_ascii=False) + "\n"
 
 
 @app.post("/api/networks/search", tags=["Redes"], response_class=StreamingResponse)
@@ -201,9 +201,9 @@ async def search_network(request: SearchRequest) -> StreamingResponse:
     """Transmite progresso e, ao concluir todos os cursores, a rede completa em NDJSON."""
     api_key = os.getenv("OPENALEX_API_KEY", "").strip()
     if not api_key:
-        raise HTTPException(503, "Configure OPENALEX_API_KEY no backend para coletar todos os artigos. O OpenAlex exige uma chave para paginar além da primeira página.")
+        raise HTTPException(503, "Configure OPENALEX_API_KEY in the backend to collect all articles. OpenAlex requires a key to paginate beyond the first page.")
     if request.network_type == "similarity" and request.similarity_method == "specter" and find_spec("sentence_transformers") is None:
-        raise HTTPException(503, "SPECTER não está instalado. Habilite a opção semântica no backend antes de iniciar a busca.")
+        raise HTTPException(503, "SPECTER is not installed. Enable the semantic option in the backend before starting the search.")
     return StreamingResponse(
         search_events(request, api_key),
         media_type="application/x-ndjson",
@@ -218,10 +218,10 @@ async def search_suggestions(
 ) -> list[OpenAlexSuggestion]:
     query = q.strip()
     if len(query) < 2:
-        raise HTTPException(422, "Digite pelo menos dois caracteres para buscar sugestões.")
+        raise HTTPException(422, "Enter at least two characters to search for suggestions.")
     api_key = os.getenv("OPENALEX_API_KEY", "").strip()
     if not api_key:
-        raise HTTPException(503, "Configure OPENALEX_API_KEY no backend para buscar sugestões no OpenAlex.")
+        raise HTTPException(503, "Configure OPENALEX_API_KEY in the backend to search for OpenAlex suggestions.")
     return await suggest_entities(entity, query, api_key)
 
 
@@ -229,7 +229,7 @@ async def search_suggestions(
 async def work_details(work_id: Annotated[str, Path(pattern=r"^W[0-9]+$", max_length=32)]) -> WorkDetails:
     api_key = os.getenv("OPENALEX_API_KEY", "").strip()
     if not api_key:
-        raise HTTPException(503, "Configure OPENALEX_API_KEY no backend para consultar o artigo.")
+        raise HTTPException(503, "Configure OPENALEX_API_KEY in the backend to look up the article.")
     return await get_work_details(work_id, api_key)
 
 

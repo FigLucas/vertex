@@ -4,9 +4,9 @@ export default function NetworkUsage({ usage }: { usage?: RequestUsage }) {
   if (!usage?.requests) return null;
   return (
     <div className="network-usage">
-      <span>{usage.requests.toLocaleString('pt-BR')} {usage.requests === 1 ? 'requisição' : 'requisições'} · {usage.pages.toLocaleString('pt-BR')} {usage.pages === 1 ? 'página coletada' : 'páginas coletadas'}</span>
-      <span>{usage.credits === null ? 'Créditos não informados pela API' : `${usage.credits.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} créditos reportados${usage.creditsComplete ? '' : ' (parcial)'}`}</span>
-      <small>Somente esta execução; não representa o total da conta.</small>
+      <span>{usage.requests.toLocaleString('en-US')} {usage.requests === 1 ? 'request' : 'requests'} · {usage.pages.toLocaleString('en-US')} {usage.pages === 1 ? 'page collected' : 'pages collected'}</span>
+      <span>{usage.credits === null ? 'Credits not reported by the API' : `${usage.credits.toLocaleString('en-US', { maximumFractionDigits: 4 })} credits reported${usage.creditsComplete ? '' : ' (partial)'}`}</span>
+      <small>This run only; not the account total.</small>
     </div>
   );
 }

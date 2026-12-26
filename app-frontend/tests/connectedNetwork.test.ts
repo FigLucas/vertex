@@ -33,7 +33,7 @@ test('mantém o maior componente fraco, seus grupos, destinos e atributos para o
 test('rede sem arestas informa que não há nós conectados', async () => {
   const network = await HeliosNetwork.fromNodeLinkJSON({ nodes: [{ id: 'a' }, { id: 'b' }], links: [] });
   try {
-    assert.throws(() => retainLargestConnectedComponent(network), /não possui nós conectados/);
+    assert.throws(() => retainLargestConnectedComponent(network), /no nodes connected/);
   } finally { network.dispose(); }
 });
 

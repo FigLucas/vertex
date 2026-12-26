@@ -58,10 +58,10 @@ Key = Annotated[str | None, Header(alias="X-OpenAlex-Key")]
 def key(k):
     value = (k or os.getenv("OPENALEX_API_KEY", "")).strip()
     if len(value) > 512 or not value.isascii() or any(ord(ch) < 33 for ch in value):
-        raise HTTPException(422, "Formato de chave inválido.")
+        raise HTTPException(422, "Invalid key format.")
     if not value:
         raise HTTPException(
-            503, "Configure OPENALEX_API_KEY ou informe uma chave temporária."
+            503, "Configure OPENALEX_API_KEY or provide a temporary key."
         )
     return value
 
@@ -74,7 +74,7 @@ def put(path, data):
 
 def get(d):
     if not (d / "state.json").is_file():
-        raise HTTPException(404, "Coleta inexistente.")
+        raise HTTPException(404, "Collection not found.")
     return json.loads((d / "state.json").read_text(encoding="utf8"))
 
 
@@ -137,7 +137,7 @@ async def acquire(d, state, api, update, stop):
             continue
         nxt = page.meta.next_cursor
         if nxt in seen or nxt == cursor:
-            raise ValueError("Cursor repetido.")
+            raise ValueError("Repeated cursor.")
         p = d / f"{len(valid):07}.jsonl"
         tmp = p.with_suffix(".part")
         with tmp.open("w", encoding="utf8") as f:
@@ -187,7 +187,7 @@ def worker(d, api, event):
         entries = json.loads((d / "checkpoint.json").read_text())
         files = [d / f"{i:07}.jsonl" for i in range(len(entries))]
         if not state["collected"]:
-            raise ValueError("A consulta não retornou trabalhos.")
+            raise ValueError("The query returned no works.")
         result = d / "analysis.sqlite"
         signature = (
             fingerprint(s)
@@ -223,7 +223,7 @@ def worker(d, api, event):
                     update(relation=search["network_type"])
                     if g.vcount() < state["total"]:
                         raise ValueError(
-                            "Faltam IDs únicos. Inicie uma nova coleta para atualizar o corpus."
+                            "Unique IDs are missing. Start a new collection to refresh the corpus."
                         )
                     update(
                         unique=g.vcount(),
@@ -269,7 +269,7 @@ def worker(d, api, event):
             )
     except Exception as exc:
         if isinstance(exc, InterruptedError):
-            msg = "Pausada pelo usuário."
+            msg = "Paused by the user."
         elif isinstance(exc, HTTPException):
             msg = (
                 exc.detail.get("message")
@@ -280,7 +280,7 @@ def worker(d, api, event):
             msg = str(exc)[:180]
         else:
             logging.error("Análise interrompida (%s)", type(exc).__name__)
-            msg = "Falha no processamento. Verifique o disco e os recursos do NLTK."
+            msg = "Processing failed. Check disk space and NLTK resources."
         if (
             isinstance(exc, HTTPException)
             and isinstance(exc.detail, dict)
@@ -297,7 +297,7 @@ def worker(d, api, event):
 def submit(d, state, s, api):
     with lock:
         if d in active:
-            raise HTTPException(409, "A coleta já está em execução.")
+            raise HTTPException(409, "The collection is already running.")
         # Apply the same policy to new, resumed and derived collections.
         s = s.model_copy(update=dict(
             component="connected" if citing_search(SearchRequest(**state["search"])) else "giant", storage="auto", trials=100, ngrams=3,
@@ -317,7 +317,7 @@ def submit(d, state, s, api):
 
 def personal_key(k: str | None) -> str:
     if not k or not k.strip():
-        raise HTTPException(403, "Informe uma chave pessoal da OpenAlex.")
+        raise HTTPException(403, "Provide a personal OpenAlex key.")
     return key(k.strip())
 
 
@@ -329,7 +329,7 @@ async def read_balance(api_key: str) -> JSONResponse:
             data = res.json()["rate_limit"]
             result = {name: data.get(name) for name in ("daily_budget_usd", "daily_used_usd", "daily_remaining_usd", "resets_at")}
         except (KeyError, TypeError, ValueError, AttributeError) as error:
-            raise HTTPException(502, "O OpenAlex retornou dados de saldo inválidos.") from error
+            raise HTTPException(502, "OpenAlex returned invalid balance data.") from error
         return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
 
 
@@ -347,10 +347,10 @@ async def server_usage():
 @router.post("/collections/estimate")
 async def estimate(search: SearchRequest, k: Key = None):
     if citing_search(search):
-        raise HTTPException(422, "A estimativa de citantes exige coletar os trabalhos citados e consultar vários lotes; não há estimativa precisa prévia.")
+        raise HTTPException(422, "Estimating citing works requires collecting cited works and querying multiple batches; no accurate estimate is available in advance.")
     async for page in iter_work_pages(search, personal_key(k)):
         if isinstance(page, OpenAlexWait):
-            raise HTTPException(429, "Aguarde antes de estimar.")
+            raise HTTPException(429, "Wait before estimating.")
         pages = math.ceil(page.meta.count / PAGE_SIZE)
         rate = float(
             os.getenv("VH_SEARCH_USD", "0.001")
@@ -379,7 +379,7 @@ def create(root: Root, search: SearchRequest, settings: Settings, k: Key = None)
         if find_spec("sentence_transformers") is None:
             raise HTTPException(
                 503,
-                "Ative VERTEX_ENABLE_SEMANTIC=1 e reconstrua o backend antes de coletar com SPECTER.",
+                "Set VERTEX_ENABLE_SEMANTIC=1 and rebuild the backend before collecting with SPECTER.",
             )
     d = root / uuid.uuid4().hex
     d.mkdir()
@@ -419,7 +419,7 @@ def run(
         state = get(d)
         if cluster is not None or copy:
             if status(d)["status"] != "ready":
-                raise HTTPException(409, "Aguarde a análise.")
+                raise HTTPException(409, "Wait for the analysis to finish.")
             ids = None
             if cluster is not None:
                 with closing(sqlite3.connect(d / "analysis.sqlite")) as db:
@@ -430,7 +430,7 @@ def run(
                         )
                     ]
             if ids == []:
-                raise HTTPException(404, "Comunidade inexistente.")
+                raise HTTPException(404, "Community not found.")
             child = d.parent / uuid.uuid4().hex
             child.mkdir()
             for p in [
@@ -480,7 +480,7 @@ def pause(d: Dir):
 def delete(d: Dir):
     with lock:
         if d in active:
-            raise HTTPException(409, "Pause e aguarde antes de excluir.")
+            raise HTTPException(409, "Pause and wait before deleting.")
         shutil.rmtree(d)
     return {"ok": True}
 
@@ -489,7 +489,7 @@ def delete(d: Dir):
 def data(d: Dir, c: int | None = None, offset: int = Query(0, ge=0)):
     state = status(d)
     if state["status"] != "ready":
-        raise HTTPException(409, "Análise em andamento.")
+        raise HTTPException(409, "Analysis in progress.")
     with closing(sqlite3.connect(d / "analysis.sqlite")) as db:
         groups = json.loads((d / "labels.json").read_text(encoding="utf8"))
         return groups if c is None else list(records(db, groups, c, True, offset, 50))
@@ -503,9 +503,9 @@ def download(
 ):
     state = status(d)
     if state["status"] != "ready":
-        raise HTTPException(409, "Aguarde a análise.")
+        raise HTTPException(409, "Wait for the analysis to finish.")
     if c is not None and not 0 <= c < state["clusters"]:
-        raise HTTPException(404, "Grupo inexistente.")
+        raise HTTPException(404, "Group not found.")
     if ext == "sqlite":
         return FileResponse(d / "analysis.sqlite", filename=d.name + ".sqlite")
     tmp = d / (uuid.uuid4().hex + "." + ext)
@@ -576,18 +576,18 @@ def imported(network: NetworkData, settings: Settings) -> NetworkData:
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(503, "Verifique os recursos do NLTK.") from exc
+        raise HTTPException(503, "Check the NLTK resources.") from exc
 
 
 @router.get("/collections/{uid}/works/{work_id}")
 def local_details(d: Dir, work_id: str):
     if status(d)["status"] != "ready":
-        raise HTTPException(409, "Aguarde a análise.")
+        raise HTTPException(409, "Wait for the analysis to finish.")
     with closing(sqlite3.connect(d / "analysis.sqlite")) as db:
         row = db.execute(
             "SELECT title,doi,abstract FROM papers WHERE id=?",
             ("https://openalex.org/" + work_id,),
         ).fetchone()
     if not row:
-        raise HTTPException(404, "Trabalho ausente na coleta.")
+        raise HTTPException(404, "Work not found in the collection.")
     return dict(zip(("title", "doi", "abstract"), row))

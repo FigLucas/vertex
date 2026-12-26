@@ -174,7 +174,7 @@ def test_incomplete_citing_batch_is_not_committed_and_can_be_retried(tmp_path):
         else:
             works, count = ([make_work(100, [], [1]), make_work(101, [], [1])] if complete else [make_work(100, [], [1])]), 2
         yield OpenAlexResponse.model_validate({'meta': {'count': count, 'next_cursor': None}, 'results': works})
-    with pytest.raises(ValueError, match='incompleta'):
+    with pytest.raises(ValueError, match='incomplete'):
         asyncio.run(acquire_citing(tmp_path, state, 'key', lambda **v: None, threading.Event(), pages, api.put, api.digest))
     assert not (tmp_path / 'checkpoint.json').exists()
     complete = True

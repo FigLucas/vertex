@@ -1,6 +1,6 @@
 export default function Brand() {
   return (
-    <a className="brand" href="/" aria-label="Vertex — página inicial">
+    <a className="brand" href="/" aria-label="Vertex — home">
       <svg className="brand-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id="vertex-brand-gradient" x1="8" y1="10" x2="56" y2="49" gradientUnits="userSpaceOnUse">

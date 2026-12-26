@@ -3,7 +3,7 @@ import Brand from './Brand';
 
 const unavailableItems = [
   {
-    label: 'Redes Geradas',
+    label: 'Generated Networks',
     icon: (
       <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="m3 9 11-6 11 6-11 6L3 9Z M3 14l11 6 11-6 M3 19l11 6 11-6" />
@@ -11,7 +11,7 @@ const unavailableItems = [
     ),
   },
   {
-    label: 'Explorar',
+    label: 'Explore',
     icon: (
       <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <circle cx="14" cy="14" r="11.5" />
@@ -20,7 +20,7 @@ const unavailableItems = [
     ),
   },
   {
-    label: 'Ajuda',
+    label: 'Help',
     icon: (
       <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <circle cx="14" cy="14" r="11.5" />
@@ -61,7 +61,7 @@ export default function Header() {
           ref={menuButton}
           className="menu-toggle"
           type="button"
-          aria-label={menuOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação'}
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={menuOpen}
           aria-controls="primary-navigation"
           onClick={() => setMenuOpen(!menuOpen)}
@@ -74,7 +74,7 @@ export default function Header() {
         <nav
           id="primary-navigation"
           className={`header-navigation${menuOpen ? ' is-open' : ''}`}
-          aria-label="Navegação principal"
+          aria-label="Main navigation"
         >
           <a className="nav-item is-active" href="/" aria-current="page" onClick={() => setMenuOpen(false)}>
             <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -88,11 +88,11 @@ export default function Header() {
               key={label}
               type="button"
               disabled
-              title={`${label} — indisponível nesta versão`}
+              title={`${label} — unavailable in this version`}
             >
               {icon}
               <span>{label}</span>
-              <span className="unavailable-label">Em breve</span>
+              <span className="unavailable-label">Coming soon</span>
             </button>
           ))}
         </nav>
@@ -102,8 +102,8 @@ export default function Header() {
             className="profile-button"
             type="button"
             disabled
-            aria-label="Perfil — indisponível nesta versão"
-            title="Perfil — indisponível nesta versão"
+            aria-label="Profile — unavailable in this version"
+            title="Profile — unavailable in this version"
           >
             <span className="profile-avatar">
               <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">

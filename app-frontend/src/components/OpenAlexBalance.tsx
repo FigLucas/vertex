@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { balancePercent, parseOpenAlexBalance } from '../lib/openAlexBalance';
 import type { OpenAlexBalance as Balance } from '../lib/openAlexBalance';
 
-const dollars = (value: number) => `US$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
-const credits = (value: number) => Math.round(value * 10000).toLocaleString('pt-BR');
+const dollars = (value: number) => `US$ ${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+const credits = (value: number) => Math.round(value * 10000).toLocaleString('en-US');
 const REFRESH_MS = 60_000;
 
 export default function OpenAlexBalance({ status }: { status: 'empty' | 'loading' | 'ready' | 'error' }) {
@@ -23,14 +23,14 @@ export default function OpenAlexBalance({ status }: { status: 'empty' | 'loading
       const response = await fetch('/api/openalex/server-usage', { cache: 'no-store', signal: abort.signal });
       if (!response.ok) {
         const data: unknown = await response.json().catch(() => null);
-        throw new Error(data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string' ? data.detail : 'Não foi possível consultar o saldo. Tente novamente.');
+        throw new Error(data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string' ? data.detail : 'Could not retrieve the balance. Please try again.');
       }
       const next = parseOpenAlexBalance(await response.json());
       if (abort.signal.aborted) return;
       setBalance(next); setUpdated(new Date()); setMessage('');
     } catch (error) {
       if (abort.signal.aborted) return;
-      setMessage(error instanceof Error ? error.message : 'Não foi possível consultar o saldo. Tente novamente.');
+      setMessage(error instanceof Error ? error.message : 'Could not retrieve the balance. Please try again.');
     } finally {
       if (!abort.signal.aborted) setBusy(false);
     }
@@ -49,17 +49,17 @@ export default function OpenAlexBalance({ status }: { status: 'empty' | 'loading
   }, [status, refresh]);
 
   const pct = balance ? balancePercent(balance) : 0;
-  return <section className="openalex-balance" aria-label="Saldo diário OpenAlex">
-    <div className="openalex-balance-heading"><div><strong>Créditos OpenAlex</strong><span> · chave configurada no servidor</span></div>
+  return <section className="openalex-balance" aria-label="OpenAlex daily balance">
+    <div className="openalex-balance-heading"><div><strong>OpenAlex credits</strong><span> · server-configured API key</span></div>
       <button type="button" disabled={busy} onClick={() => void refresh()}>{busy ? 'Atualizando…' : 'Atualizar'}</button>
     </div>
     {balance && <div className="openalex-balance-data">
-      <div className="openalex-balance-values"><strong>{credits(balance.remaining)} créditos restantes</strong><span>{dollars(balance.remaining)} de {dollars(balance.budget)}</span></div>
-      <progress max={100} value={pct} aria-label="Saldo diário restante no OpenAlex" aria-valuetext={`${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% restante`} />
-      <div className="openalex-balance-meta"><span>{pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% restante · {dollars(balance.used)} usados</span>{balance.resetsAt && <span>Renova em {new Date(balance.resetsAt).toLocaleString('pt-BR')}</span>}</div>
-      <div className="openalex-balance-meta"><span>{updated && `Consultado às ${updated.toLocaleTimeString('pt-BR')}`} · orçamento diário, sem saldo pré-pago</span></div>
+      <div className="openalex-balance-values"><strong>{credits(balance.remaining)} credits remaining</strong><span>{dollars(balance.remaining)} of {dollars(balance.budget)}</span></div>
+      <progress max={100} value={pct} aria-label="OpenAlex daily remaining balance" aria-valuetext={`${pct.toLocaleString('en-US', { maximumFractionDigits: 1 })}% restante`} />
+      <div className="openalex-balance-meta"><span>{pct.toLocaleString('en-US', { maximumFractionDigits: 1 })}% remaining · {dollars(balance.used)} used</span>{balance.resetsAt && <span>Resets at {new Date(balance.resetsAt).toLocaleString('en-US')}</span>}</div>
+      <div className="openalex-balance-meta"><span>{updated && `Checked at ${updated.toLocaleTimeString('en-US')}`} · daily allowance, not prepaid balance</span></div>
     </div>}
-    {!balance && busy && <p role="status">Consultando saldo no OpenAlex…</p>}
-    {message && <p className="openalex-balance-error" role="alert">{message}{balance && ' Os dados exibidos são da última consulta bem-sucedida.'}</p>}
+    {!balance && busy && <p role="status">Checking OpenAlex balance…</p>}
+    {message && <p className="openalex-balance-error" role="alert">{message}{balance && ' The data shown are from the last successful check.'}</p>}
   </section>;
 }

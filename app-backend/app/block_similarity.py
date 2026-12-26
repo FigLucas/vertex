@@ -58,7 +58,7 @@ def semantic(db, folder, corpus, notify):
         dtype=int,
     )
     if len(available) < 2:
-        raise ValueError("SPECTER exige pelo menos dois trabalhos com resumo.")
+        raise ValueError("SPECTER requires at least two works with abstracts.")
     path = folder / f"{corpus}-{REVISION}.npy"
     if not path.exists():
         model = load_specter()

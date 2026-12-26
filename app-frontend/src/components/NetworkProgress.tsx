@@ -4,14 +4,14 @@ import NetworkUsage from './NetworkUsage';
 export default function NetworkProgress({ progress }: { progress: SearchProgress | null }) {
   const stage = progress?.stage ?? 'collecting';
   const labels = {
-    collecting: 'Coletando todos os artigos no OpenAlex',
-    collecting_author: 'Identificando trabalhos dos autores ou instituições selecionados',
-    collecting_citers: 'Coletando artigos que citam esses trabalhos',
-    waiting: 'Aguardando liberação do OpenAlex',
-    building: 'Construindo as conexões entre os artigos',
-    clustering: 'Identificando e nomeando os grupos da rede',
-    transferring: 'Recebendo a rede completa',
-    rendering: 'Preparando a visualização 3D',
+    collecting: 'Collecting all articles from OpenAlex',
+    collecting_author: 'Identifying works by the selected authors or institutions',
+    collecting_citers: 'Collecting articles citing these works',
+    waiting: 'Waiting for OpenAlex',
+    building: 'Building connections between articles',
+    clustering: 'Identifying and naming network groups',
+    transferring: 'Receiving the complete network',
+    rendering: 'Preparing the 3D visualization',
   };
   const completed = progress?.completed ?? 0;
   const total = progress?.total;
@@ -22,14 +22,14 @@ export default function NetworkProgress({ progress }: { progress: SearchProgress
       <progress id="network-generation-progress" max={determinate ? total : 1} value={determinate ? completed : undefined} />
       <p role="status" aria-live="polite">
         {determinate
-          ? `${completed.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} artigos · ${(Math.min(1, completed / total) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da coleta`
-          : stage === 'collecting_citers' ? `${completed.toLocaleString('pt-BR')} artigos citantes distintos coletados; total ainda desconhecido.` : stage === 'collecting' || stage === 'collecting_author' ? 'Consultando o total de resultados…' : 'Processamento em andamento…'}
+          ? `${completed.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} articles · ${(Math.min(1, completed / total) * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}% collected`
+          : stage === 'collecting_citers' ? `${completed.toLocaleString('en-US')} distinct citing articles collected; total still unknown.` : stage === 'collecting' || stage === 'collecting_author' ? 'Checking the total number of results…' : 'Processing…'}
       </p>
       {stage === 'waiting' && progress?.retryAt && (
         <p className="network-wait-message">
-          {progress.waitReason === 'new_account' ? 'Pausa solicitada para conta nova. ' : 'Pausa temporária solicitada pela API. '}
-          Retomada a partir de {new Date(progress.retryAt).toLocaleString('pt-BR')}.
-          {' '}Os artigos já coletados serão mantidos.
+          {progress.waitReason === 'new_account' ? 'Pause requested for a new account. ' : 'Temporary pause requested by the API. '}
+          Resuming from {new Date(progress.retryAt).toLocaleString('en-US')}.
+          {' '}Already collected articles will be retained.
         </p>
       )}
       <NetworkUsage usage={progress?.usage} />

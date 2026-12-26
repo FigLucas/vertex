@@ -64,4 +64,4 @@ def annotate_citation_targets(network: NetworkData, source_works: dict[str, Open
         refs = (source_targets.get(reference.rsplit('/', 1)[-1], set()) for reference in work.referenced_works) if work else ()
         for key, value in target_attributes(selected, labels, own_targets, refs, is_source, work is not None).items():
             setattr(node, key, value)
-    network.graph['citation_target_note'] = ('Alvos identificados pela autoria ou afiliação dos trabalhos citados e pelas referências dos artigos citantes no OpenAlex; metadados ausentes podem impedir ou limitar a identificação.')
+    network.graph['citation_target_note'] = ('Targets are identified from the authorship or affiliation of cited works and references of citing articles in OpenAlex; missing metadata may prevent or limit identification.')

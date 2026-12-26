@@ -171,7 +171,7 @@ def apply_bardosova(
     levels = infomap_apply(result, weights, seed=seed, num_trials=num_trials, markov_time=markov_time)
     if result.vcount():
         if "title" not in result.vs.attribute_names():
-            raise ValueError("A rede deve conter o atributo de vértice 'title'.")
+            raise ValueError("The network must contain the node attribute 'title'.")
         logger.info("Rotulando %d vértices e %d arestas.", result.vcount(), result.ecount())
         context = (
             tokenizer_input if tokenizer_input is not None else load_tokenizer_input()

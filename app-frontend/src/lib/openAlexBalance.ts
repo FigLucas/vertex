@@ -1,11 +1,11 @@
 export type OpenAlexBalance = { budget: number; used: number; remaining: number; resetsAt: string | null };
 
 export function parseOpenAlexBalance(data: unknown): OpenAlexBalance {
-  if (!data || typeof data !== 'object') throw new Error('O OpenAlex não informou o saldo diário.');
+  if (!data || typeof data !== 'object') throw new Error('OpenAlex did not report the daily balance.');
   const value = data as Record<string, unknown>;
   const amount = (name: string) => {
     const n = value[name];
-    if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) throw new Error('O OpenAlex não informou um saldo diário válido.');
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) throw new Error('OpenAlex did not report a valid daily balance.');
     return n;
   };
   const reset = value.resets_at;

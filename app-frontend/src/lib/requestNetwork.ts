@@ -11,12 +11,12 @@ export async function postRequest(endpoint: string, body: object, signal?: Abort
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error('Não foi possível conectar ao backend. Verifique se a API está em execução.');
+    throw new Error('Could not connect to the backend. Check that the API is running.');
   }
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => null);
     const detail = data && typeof data === 'object' && 'detail' in data ? data.detail : null;
-    throw new Error(typeof detail === 'string' ? detail : 'A API não conseguiu processar a rede. Verifique a consulta ou os nós e as arestas.');
+    throw new Error(typeof detail === 'string' ? detail : 'The API could not process the network. Check the query or the nodes and edges.');
   }
   return response;
 }
@@ -29,7 +29,7 @@ export async function requestNetwork(endpoint: string, body: object, signal?: Ab
 export async function readNetworkData(data: unknown) {
   if (!data || typeof data !== 'object' || !('nodes' in data) || !Array.isArray(data.nodes)
     || !data.nodes.length || !('links' in data) || !Array.isArray(data.links)) {
-    throw new Error('A API retornou uma rede inválida ou vazia.');
+    throw new Error('The API returned an invalid or empty network.');
   }
   const metadata: Record<string, unknown> = 'graph' in data && data.graph && typeof data.graph === 'object' && !Array.isArray(data.graph)
     ? data.graph as Record<string, unknown> : {};
@@ -38,6 +38,6 @@ export async function readNetworkData(data: unknown) {
   try {
     return { network: await HeliosNetwork.fromNodeLinkJSON({ ...data, graph }), metadata };
   } catch (error) {
-    throw new Error('Não foi possível ler a rede retornada pela API.', { cause: error });
+    throw new Error('Could not read the network returned by the API.', { cause: error });
   }
 }

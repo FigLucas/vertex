@@ -13,16 +13,16 @@ function withoutNullAttributes(value: unknown): unknown {
 export async function importNetworkFile(file: NetworkFile) {
   const format = file.name.split('.').at(-1)?.toLowerCase();
   if (!['xnet', 'bxnet', 'json'].includes(format ?? '')) {
-    throw new Error('Escolha um arquivo .xnet, .bxnet ou .json.');
+    throw new Error('Choose an .xnet, .bxnet or .json file.');
   }
 
   let buffer: ArrayBuffer;
   try {
     buffer = await file.arrayBuffer();
   } catch {
-    throw new Error('Não foi possível ler o arquivo selecionado. Selecione-o novamente.');
+    throw new Error('Could not read the selected file. Please select it again.');
   }
-  if (!buffer.byteLength) throw new Error('O arquivo está vazio.');
+  if (!buffer.byteLength) throw new Error('The file is empty.');
 
   let network: HeliosNetwork;
   try {
@@ -30,7 +30,7 @@ export async function importNetworkFile(file: NetworkFile) {
     if (format === 'json') {
       const json: unknown = JSON.parse(new TextDecoder().decode(bytes));
       if (!json || typeof json !== 'object' || !('nodes' in json) || !Array.isArray(json.nodes)) {
-        throw new Error('JSON sem coleção de nós.');
+        throw new Error('JSON has no node collection.');
       }
       const data = json as Record<string, unknown> & { nodes: unknown[] };
       network = await HeliosNetwork.fromNodeLinkJSON({
@@ -46,15 +46,15 @@ export async function importNetworkFile(file: NetworkFile) {
         : await HeliosNetwork.fromBXNet(bytes);
     }
   } catch (error) {
-    console.error('Falha ao ler arquivo de rede.', error);
+    console.error('Failed to read network file.', error);
     throw new Error(format === 'json'
-      ? 'JSON inválido ou incompatível. Use uma rede com nodes e links (ou edges).'
-      : `Não foi possível ler o arquivo ${format!.toUpperCase()}. Verifique se ele é uma rede válida nesse formato.`);
+      ? 'Invalid or incompatible JSON. Use a network with nodes and links (or edges).'
+      : `Could not read the ${format!.toUpperCase()} file. Verify that it is a valid network in this format.`);
   }
 
   if (!network.nodeCount) {
     network.dispose();
-    throw new Error('O arquivo não contém nós para exibir.');
+    throw new Error('The file contains no nodes to display.');
   }
   return network;
 }

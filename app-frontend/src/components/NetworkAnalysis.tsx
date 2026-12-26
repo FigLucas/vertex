@@ -41,7 +41,7 @@ export default function NetworkAnalysis({ getNetwork, applyFilters }: Props) {
         if (typeof saved.times === 'string') setTimes(saved.times);
       }
     }
-    catch { setError('Não foi possível preparar a análise da rede.'); }
+    catch { setError('Could not prepare network analysis.'); }
     finally { setWorking(false); }
   }
   const clusters = useMemo(() => [...new Set((network?.nodes ?? []).map((n) => String(n.ClusterName ?? '')).filter(Boolean))].sort(), [network]);
@@ -62,7 +62,7 @@ export default function NetworkAnalysis({ getNetwork, applyFilters }: Props) {
   const visibleIds = useMemo(() => new Set(filtered.map((node) => String(node.id))), [filtered]);
   const activeLinks = (network?.links ?? []).filter((link) => visibleIds.has(String(link.source)) && visibleIds.has(String(link.target)));
   function apply() {
-    if (filtered.length === 0) { setError('Nenhum artigo corresponde aos filtros; ajuste os critérios antes de aplicar à rede.'); return; }
+    if (filtered.length === 0) { setError('No articles match the filters; adjust them before applying them to the network.'); return; }
     setError('');
     const rules: FilterRule[] = [];
     if (query) rules.push({ type: 'categorical', attribute: field, values: [...new Set(filtered.map((node) => String(node[field] ?? '')).filter(Boolean))] });
@@ -78,13 +78,13 @@ export default function NetworkAnalysis({ getNetwork, applyFilters }: Props) {
       const response = await postRequest('/api/networks/analyze', { network });
       const data = await response.json() as { nodes: Metrics[] };
       setMetrics(data.nodes);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Falha na análise.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Analysis failed.'); }
     finally { setWorking(false); }
   }
   async function compare() {
     if (!network) return;
     const values = times.split(/[,;\s]+/).filter(Boolean).map(Number);
-    if (!values.length || values.length > 8 || values.some((v) => !Number.isFinite(v) || v < 0.01 || v > 100)) { setError('Informe de 1 a 8 valores entre 0,01 e 100, separados por vírgulas.'); return; }
+    if (!values.length || values.length > 8 || values.some((v) => !Number.isFinite(v) || v < 0.01 || v > 100)) { setError('Enter 1 to 8 comma-separated values between 0.01 and 100.'); return; }
     setWorking(true); setError(''); setComparison([]);
     try {
       const results = [];
@@ -96,42 +96,42 @@ export default function NetworkAnalysis({ getNetwork, applyFilters }: Props) {
         results.push({ time, groups: counts.size, sizes: [...counts.values()].sort((a, b) => b - a) });
       }
       setComparison(results);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Falha na comparação.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Comparison failed.'); }
     finally { setWorking(false); }
   }
   const top = [...metrics].sort((a, b) => b.betweenness - a.betweenness).slice(0, 10);
-  return <details className="analysis-panel"><summary>Explorar e analisar a rede</summary>
-    {!network ? <p><button type="button" onClick={() => void prepare()} disabled={working}>Preparar análise</button> Usa a rede exibida, sem consultar o OpenAlex.</p> : <>
-      <p>Filtros afetam a visualização e a tabela; não recalculam os clusters. A análise e a comparação usam a rede completa exibida.</p>
+  return <details className="analysis-panel"><summary>Explore and analyze network</summary>
+    {!network ? <p><button type="button" onClick={() => void prepare()} disabled={working}>Prepare analysis</button> Uses the displayed network without querying OpenAlex.</p> : <>
+      <p>Filters affect the visualization and table but do not recalculate clusters. Analysis and comparison use the full displayed network.</p>
       <div className="analysis-fields">
-        <label>Buscar em <select value={field} onChange={(e) => setField(e.target.value)}><option value="title">Título</option><option value="doi">DOI</option><option value="authors">Autores</option><option value="institutions">Instituições</option></select></label>
-        <label>Texto <input value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-        <label>Cluster <select value={cluster} onChange={(e) => setCluster(e.target.value)}><option value="">Todos</option>{clusters.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>De <input type="number" value={yearFrom} onChange={(e) => setYearFrom(e.target.value)} /></label>
-        <label>Até <input type="number" value={yearTo} onChange={(e) => setYearTo(e.target.value)} /></label>
-        <label>Citações mínimas <input type="number" min="0" value={minimum} onChange={(e) => setMinimum(e.target.value)} /></label>
-        <button onClick={apply} type="button">Aplicar à rede</button>
-        <button onClick={() => { setQuery(''); setCluster(''); setYearFrom(''); setYearTo(''); setMinimum(''); applyFilters([]); }} type="button">Limpar filtros</button>
+        <label>Search in <select value={field} onChange={(e) => setField(e.target.value)}><option value="title">Title</option><option value="doi">DOI</option><option value="authors">Authors</option><option value="institutions">Institutions</option></select></label>
+        <label>Text <input value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <label>Cluster <select value={cluster} onChange={(e) => setCluster(e.target.value)}><option value="">All</option>{clusters.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>From <input type="number" value={yearFrom} onChange={(e) => setYearFrom(e.target.value)} /></label>
+        <label>To <input type="number" value={yearTo} onChange={(e) => setYearTo(e.target.value)} /></label>
+        <label>Minimum citations <input type="number" min="0" value={minimum} onChange={(e) => setMinimum(e.target.value)} /></label>
+        <button onClick={apply} type="button">Apply to network</button>
+        <button onClick={() => { setQuery(''); setCluster(''); setYearFrom(''); setYearTo(''); setMinimum(''); applyFilters([]); }} type="button">Clear filters</button>
       </div>
-      <p>{filtered.length} de {network.nodes.length} artigos correspondem aos filtros.</p>
-      <details><summary>Artigos encontrados</summary><ul>{filtered.slice(0, 100).map((n) => <li key={String(n.id)}>{String(n.title || n.label || n.id)} {n.publication_year ? `(${n.publication_year})` : ''} {doiUrl(String(n.doi ?? '')) && <a href={doiUrl(String(n.doi))!} target="_blank" rel="noreferrer">DOI</a>}</li>)}</ul>{filtered.length > 100 && <p>Exibindo os primeiros 100; exporte o CSV para a lista completa.</p>}</details>
-      <details><summary>Explorar clusters</summary><label>Cluster <select value={selectedCluster} onChange={(e) => setSelectedCluster(e.target.value)}><option value="">Selecione</option>{clusters.map((c) => <option key={c}>{c}</option>)}</select></label>{selectedCluster && <><p>{selectedCluster} · {network.nodes.filter((n) => n.ClusterName === selectedCluster).length} artigos</p><ul>{network.nodes.filter((n) => n.ClusterName === selectedCluster).sort((a,b) => Number(b.cited_by_count ?? 0) - Number(a.cited_by_count ?? 0)).slice(0,20).map((n) => <li key={String(n.id)}>{String(n.title || n.label || n.id)} · {String(n.publication_year ?? 'ano indisponível')} · {String(n.cited_by_count ?? 0)} citações</li>)}</ul><button type="button" onClick={() => { setQuery(''); setYearFrom(''); setYearTo(''); setMinimum(''); setCluster(selectedCluster); applyFilters([{ type:'categorical', attribute:'ClusterName', values:[selectedCluster] }]); }}>Mostrar somente este cluster</button></>}</details>
-      <details className="year-chart"><summary>Publicações por ano</summary>{years.length ? <>
-        <p className="year-chart-description">Publicações na rede filtrada. Selecione um ano para preencher o filtro.</p>
-        <ul className="year-chart-list" aria-label="Quantidade de publicações por ano">
+      <p>{filtered.length} of {network.nodes.length} articles match the filters.</p>
+      <details><summary>Matching articles</summary><ul>{filtered.slice(0, 100).map((n) => <li key={String(n.id)}>{String(n.title || n.label || n.id)} {n.publication_year ? `(${n.publication_year})` : ''} {doiUrl(String(n.doi ?? '')) && <a href={doiUrl(String(n.doi))!} target="_blank" rel="noreferrer">DOI</a>}</li>)}</ul>{filtered.length > 100 && <p>Showing the first 100; export CSV for the complete list.</p>}</details>
+      <details><summary>Explore clusters</summary><label>Cluster <select value={selectedCluster} onChange={(e) => setSelectedCluster(e.target.value)}><option value="">Select</option>{clusters.map((c) => <option key={c}>{c}</option>)}</select></label>{selectedCluster && <><p>{selectedCluster} · {network.nodes.filter((n) => n.ClusterName === selectedCluster).length} articles</p><ul>{network.nodes.filter((n) => n.ClusterName === selectedCluster).sort((a,b) => Number(b.cited_by_count ?? 0) - Number(a.cited_by_count ?? 0)).slice(0,20).map((n) => <li key={String(n.id)}>{String(n.title || n.label || n.id)} · {String(n.publication_year ?? 'year unavailable')} · {String(n.cited_by_count ?? 0)} citations</li>)}</ul><button type="button" onClick={() => { setQuery(''); setYearFrom(''); setYearTo(''); setMinimum(''); setCluster(selectedCluster); applyFilters([{ type:'categorical', attribute:'ClusterName', values:[selectedCluster] }]); }}>Show only this cluster</button></>}</details>
+      <details className="year-chart"><summary>Publications by year</summary>{years.length ? <>
+        <p className="year-chart-description">Publications in the filtered network. Select a year to populate the filter.</p>
+        <ul className="year-chart-list" aria-label="Number of publications by year">
           {years.map(([year, count]) => <li key={year}>
-            <button className="year-chart-row" type="button" aria-label={`${year}: ${count} ${count === 1 ? 'publicação' : 'publicações'}. Selecionar ano`} onClick={() => { setYearFrom(String(year)); setYearTo(String(year)); }}>
-              <span className="year-chart-year">{year}</span><span className="year-chart-track" aria-hidden="true"><span className="year-chart-bar" style={{ width: `${100 * count / maxYearCount}%` }} /></span><span className="year-chart-count">{count.toLocaleString('pt-BR')}</span>
+            <button className="year-chart-row" type="button" aria-label={`${year}: ${count} ${count === 1 ? 'publication' : 'publications'}. Select year`} onClick={() => { setYearFrom(String(year)); setYearTo(String(year)); }}>
+              <span className="year-chart-year">{year}</span><span className="year-chart-track" aria-hidden="true"><span className="year-chart-bar" style={{ width: `${100 * count / maxYearCount}%` }} /></span><span className="year-chart-count">{count.toLocaleString('en-US')}</span>
             </button>
           </li>)}
         </ul>
-      </> : <p>Não há anos disponíveis nos artigos filtrados.</p>}</details>
-      <details><summary>Artigos mais citados e artigos-ponte</summary><button disabled={working} onClick={() => void calculate()} type="button">Calcular métricas</button><p>Intermediação por caminhos mínimos em grafo não direcionado e sem pesos; valores altos sugerem possíveis pontes. Limitado a 2.000 nós.</p><ol>{top.map((m) => { const n = network.nodes.find((node) => String(node.id) === String(m.id)); return <li key={String(m.id)}>{String(n?.title || n?.label || m.id)} · intermediação {m.betweenness.toFixed(1)} · grau {m.degree}</li>; })}</ol><p>Mais citados:</p><ol>{[...network.nodes].sort((a,b) => Number(b.cited_by_count ?? 0)-Number(a.cited_by_count ?? 0)).slice(0,10).map((n) => <li key={String(n.id)}>{String(n.title || n.label || n.id)} · {String(n.cited_by_count ?? 0)} citações</li>)}</ol></details>
-      <details><summary>Comparar tempos de Markov</summary><label>Valores separados por vírgulas <input value={times} onChange={(e) => setTimes(e.target.value)} /></label><button disabled={working} onClick={() => void compare()} type="button">Comparar</button><table><thead><tr><th>Tempo</th><th>Clusters</th><th>Tamanhos (maiores primeiro)</th></tr></thead><tbody>{comparison.map((r, i) => <tr key={i}><td>{r.time}</td><td>{r.groups}</td><td>{r.sizes.join(', ')}</td></tr>)}</tbody></table></details>
+      </> : <p>No publication years are available for the filtered articles.</p>}</details>
+      <details><summary>Most cited articles and bridge articles</summary><button disabled={working} onClick={() => void calculate()} type="button">Calculate metrics</button><p>Shortest-path betweenness in an undirected, unweighted graph; high values suggest possible bridges. Limited to 2,000 nodes.</p><ol>{top.map((m) => { const n = network.nodes.find((node) => String(node.id) === String(m.id)); return <li key={String(m.id)}>{String(n?.title || n?.label || m.id)} · betweenness {m.betweenness.toFixed(1)} · degree {m.degree}</li>; })}</ol><p>Most cited:</p><ol>{[...network.nodes].sort((a,b) => Number(b.cited_by_count ?? 0)-Number(a.cited_by_count ?? 0)).slice(0,10).map((n) => <li key={String(n.id)}>{String(n.title || n.label || n.id)} · {String(n.cited_by_count ?? 0)} citations</li>)}</ol></details>
+      <details><summary>Compare Markov times</summary><label>Comma-separated values <input value={times} onChange={(e) => setTimes(e.target.value)} /></label><button disabled={working} onClick={() => void compare()} type="button">Compare</button><table><thead><tr><th>Time</th><th>Clusters</th><th>Sizes (largest first)</th></tr></thead><tbody>{comparison.map((r, i) => <tr key={i}><td>{r.time}</td><td>{r.groups}</td><td>{r.sizes.join(', ')}</td></tr>)}</tbody></table></details>
       <p><button type="button" onClick={() => {
         const saved = { ...network, graph: { ...network.graph, vertex_settings: JSON.stringify({query, field, cluster, yearFrom, yearTo, minimum, times}) } };
         downloadBlob(new Blob([JSON.stringify(saved, null, 2)], {type:'application/json'}), 'vertex-analise.json');
-      }}>Salvar análise (JSON)</button> <small>Importe este arquivo e abra a análise para recuperar os filtros; aplique-os à rede novamente.</small></p>
-      <p><button type="button" onClick={() => downloadBlob(analysisCsv(filtered.map((node) => ({ ...node, degree: metrics.find((metric) => String(metric.id) === String(node.id))?.degree, betweenness: metrics.find((metric) => String(metric.id) === String(node.id))?.betweenness })), ARTICLE_COLUMNS), 'vertex-artigos.csv')}>Exportar artigos CSV</button> <button type="button" onClick={() => downloadBlob(analysisCsv(activeLinks, ['source','target','weight']), 'vertex-conexoes.csv')}>Exportar conexões CSV</button></p>
-    </>}{working && <p role="status">Processando…</p>}{error && <p role="alert">{error}</p>}</details>;
+      }}>Save analysis (JSON)</button> <small>Import this file and open the analysis to restore filters; apply them to the network again.</small></p>
+      <p><button type="button" onClick={() => downloadBlob(analysisCsv(filtered.map((node) => ({ ...node, degree: metrics.find((metric) => String(metric.id) === String(node.id))?.degree, betweenness: metrics.find((metric) => String(metric.id) === String(node.id))?.betweenness })), ARTICLE_COLUMNS), 'vertex-artigos.csv')}>Export articles CSV</button> <button type="button" onClick={() => downloadBlob(analysisCsv(activeLinks, ['source','target','weight']), 'vertex-conexoes.csv')}>Export edges CSV</button></p>
+    </>}{working && <p role="status">Processing…</p>}{error && <p role="alert">{error}</p>}</details>;
 }

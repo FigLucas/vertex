@@ -15,7 +15,7 @@ export function paintNetworkBackground(canvas: HTMLCanvasElement, image: HTMLIma
   canvas.width = Math.max(1, Math.round(rect.width));
   canvas.height = Math.max(1, Math.round(rect.height));
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Não foi possível desenhar o fundo da rede.');
+  if (!context) throw new Error('Could not draw the network background.');
   const { width, height } = canvas;
   context.fillStyle = mode === 'white' ? '#ffffff' : '#050816';
   context.fillRect(0, 0, width, height);
@@ -71,7 +71,7 @@ export function copyNetworkBackground(background: HTMLCanvasElement) {
   copy.width = background.width;
   copy.height = background.height;
   const context = copy.getContext('2d');
-  if (!context) throw new Error('Não foi possível preparar o fundo da imagem.');
+  if (!context) throw new Error('Could not prepare the image background.');
   context.drawImage(background, 0, 0);
   return copy;
 }
@@ -84,11 +84,11 @@ export async function composeNetworkImage(background: HTMLCanvasElement, network
     output.width = bitmap.width;
     output.height = bitmap.height;
     const context = output.getContext('2d');
-    if (!context) throw new Error('Não foi possível compor a imagem da rede.');
+    if (!context) throw new Error('Could not compose the network image.');
     context.drawImage(background, 0, 0, output.width, output.height);
     context.drawImage(bitmap, 0, 0);
     return await new Promise<Blob>((resolve, reject) => {
-      output.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Não foi possível gerar o PNG.')), 'image/png');
+      output.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Could not generate the PNG.')), 'image/png');
     });
   } finally {
     bitmap.close();

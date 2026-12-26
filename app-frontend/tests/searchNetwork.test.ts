@@ -93,14 +93,14 @@ test('lê rede de cinco autores com tópico nulo em uma resposta antiga', async 
 
 test('rejeita uma transmissão encerrada sem resultado, mesmo com coleta em 100%', async (context) => {
   context.mock.method(globalThis, 'fetch', async () => streamed([{ ...collecting, completed: 3 }]));
-  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /antes de receber a rede completa/);
+  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /before the complete network was received/);
 });
 
 test('rejeita resultados incompletos ou sem declaração de coleta completa', async (context) => {
   const fetch = context.mock.method(globalThis, 'fetch', async () => streamed([{ type: 'network', network: { ...result, graph: { ...result.graph, total_results: 250 } } }]));
-  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /informações incompletas/);
+  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /incomplete search information/);
   fetch.mock.mockImplementation(async () => streamed([{ type: 'network', network: { ...result, graph: { ...result.graph, collection_complete: false } } }]));
-  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /informações incompletas/);
+  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /incomplete search information/);
 });
 
 test('confere a contabilidade dos isolados mesmo quando excedem o número de nós exibidos', async (context) => {
@@ -114,7 +114,7 @@ test('confere a contabilidade dos isolados mesmo quando excedem o número de nó
   } finally { network.dispose(); }
   for (const invalid of [{ plotted_papers: 3 }, { isolated_papers: 7 }, { collected_papers: 9 }, { isolated_papers: -1 }]) {
     fetch.mock.mockImplementation(async () => streamed([{ type: 'network', network: { ...result, graph: { ...graph, ...invalid } } }]));
-    await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /informações incompletas/);
+    await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /incomplete search information/);
   }
 });
 
@@ -133,13 +133,13 @@ test('distingue isolados de artigos com arestas fora do maior componente', async
   } finally { network.dispose(); }
   for (const disconnected_papers of [-1, 3, 4.5, undefined]) {
     fetch.mock.mockImplementation(async () => streamed([{ type: 'network', network: { ...result, graph: { ...graph, disconnected_papers } } }]));
-    await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /informações incompletas/);
+    await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /incomplete search information/);
   }
 });
 
 test('recusa contagens inválidas e erro recebido após um resultado', async (context) => {
   const fetch = context.mock.method(globalThis, 'fetch', async () => streamed([{ ...collecting, completed: -1 }]));
-  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /Contagem de progresso inválida/);
+  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /Invalid progress count/);
   fetch.mock.mockImplementation(async () => streamed([{ type: 'network', network: result }, { type: 'error', message: 'Processamento interrompido' }]));
   await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /Processamento interrompido/);
 });
@@ -193,7 +193,7 @@ test('recusa intervalo de pausa inválido', async (context) => {
   context.mock.method(globalThis, 'fetch', async () => streamed([
     { ...collecting, stage: 'waiting', reason: 'rate_limit', retry_at: 'invalid', retry_after: -1 },
   ]));
-  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /Intervalo de retomada inválido/);
+  await assert.rejects(searchNetwork({ query: 'graph' }, () => undefined), /Invalid retry interval/);
 });
 
 test('acompanha as etapas dos trabalhos do pesquisador e dos artigos citantes', async (context) => {

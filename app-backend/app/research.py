@@ -72,7 +72,7 @@ def build(db, pages, similarity=False):
                         w.get("publication_year"),
                         w.get("cited_by_count", 0),
                         (w.get("primary_topic") or {}).get("display_name")
-                        or "Sem tópico",
+                        or "No topic",
                         "; ".join(
                             dict.fromkeys(
                                 a["author"]["display_name"]
@@ -149,7 +149,7 @@ def analyze(db, g, s, notify, weights=None, signature=""):
     if s.component != "all":
         g.delete_vertices([i for i, d in enumerate(g.degree()) if not d])
     if not g.vcount():
-        raise ValueError("Sem nós para este recorte. Escolha a rede completa.")
+        raise ValueError("No nodes in this selection. Choose the complete network.")
     if s.component == "giant":
         g = g.connected_components(mode="weak").giant()
     db.execute("CREATE TABLE selected(id TEXT PRIMARY KEY,c INTEGER)")

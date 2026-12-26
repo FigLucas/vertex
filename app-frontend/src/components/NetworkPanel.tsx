@@ -76,7 +76,7 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
       setDragging(false);
       if (status === 'loading') return;
       if (event.dataTransfer.files.length !== 1) {
-        setImportError('Solte um arquivo de rede por vez. Use XNET, BXNET ou JSON.');
+        setImportError('Drop one network file at a time. Use XNET, BXNET or JSON.');
         return;
       }
       setImportError('');
@@ -90,14 +90,14 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
         <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
           <path d="M3 19v6h22v-6 M14 20V3m-6 6 6-6 6 6" />
         </svg>
-        Importar rede
+        Import network
       </button>
       <input
         ref={fileInput}
         className="sr-only"
         type="file"
         tabIndex={-1}
-        aria-label="Arquivo de rede XNET, BXNET ou JSON"
+        aria-label="XNET, BXNET or JSON network file"
         accept=".xnet,.bxnet,.json,application/json"
         disabled={status === 'loading'}
         onChange={(event) => {
@@ -114,8 +114,8 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
 
   const dropOverlay = dragging && (
     <div className="network-drop-overlay" role="status">
-      <strong>Solte para importar a rede</strong>
-      <span>XNET, BXNET ou JSON</span>
+      <strong>Drop to import the network</strong>
+      <span>XNET, BXNET or JSON</span>
     </div>
   );
 
@@ -124,7 +124,7 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
     if (status !== 'ready' || exporting || !activeGraph) return;
     setExporting(format);
     setExportFailed(false);
-    setExportMessage(format === 'json' ? 'Preparando a rede em JSON…' : 'Preparando a imagem em PNG…');
+    setExportMessage(format === 'json' ? 'Preparing the network as JSON…' : 'Preparing the image as PNG…');
     try {
       const blob = await (format === 'json' ? activeGraph.exportNetwork() : activeGraph.exportImage());
       if (graph.current !== activeGraph) return;
@@ -132,9 +132,9 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
       setExportMessage(`${format.toUpperCase()} preparado. Download solicitado ao navegador.`);
     } catch (error) {
       if (graph.current !== activeGraph) return;
-      console.error('Falha ao exportar a rede.', error);
+      console.error('Failed to export the network.', error);
       setExportFailed(true);
-      setExportMessage(`Não foi possível exportar ${format === 'json' ? 'a rede' : 'a imagem'}. Tente novamente.`);
+      setExportMessage(`Could not export ${format === 'json' ? 'the network' : 'the image'}. Please try again.`);
     } finally {
       setExporting(null);
     }
@@ -150,9 +150,9 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
       const network: object = JSON.parse(await blob.text());
       if (graph.current === activeGraph) onCluster(network, Number(markovTime));
     } catch (error) {
-      console.error('Falha ao preparar a clusterização.', error);
+      console.error('Failed to prepare clustering.', error);
       setExportFailed(true);
-      setExportMessage('Não foi possível preparar a rede para clusterização. Tente novamente.');
+      setExportMessage('Could not prepare the network for clustering. Please try again.');
     } finally {
       setExporting(null);
     }
@@ -170,38 +170,38 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
               <circle cx="34" cy="33" r="4.5" />
             </svg>
             <div>
-              <h1 id="network-title">Rede 3D</h1>
-              <p>{source.kind === 'search' ? 'Consulta: ' : source.kind === 'cluster' ? 'Resultado: ' : source.kind === 'file' ? 'Arquivo: ' : 'Exemplo: '}<strong>{networkSourceName(source)}</strong></p>
+              <h1 id="network-title">3D network</h1>
+              <p>{source.kind === 'search' ? 'Search: ' : source.kind === 'cluster' ? 'Result: ' : source.kind === 'file' ? 'File: ' : 'Example: '}<strong>{networkSourceName(source)}</strong></p>
             </div>
           </div>
-          <div className="network-exports" aria-label="Exportações">
-            <label className="markov-control" title="Valores entre 0,01 e 100. Padrão: 1.">Tempo de Markov <input aria-label="Tempo de Markov para clusterizar" type="number" min="0.01" max="100" step="any" value={markovTime} onChange={(event) => setMarkovTime(event.target.value)} disabled={status !== 'ready' || exporting !== null} /></label>
+          <div className="network-exports" aria-label="Exports">
+            <label className="markov-control" title="Values from 0.01 to 100. Default: 1.">Markov time <input aria-label="Markov time for clustering" type="number" min="0.01" max="100" step="any" value={markovTime} onChange={(event) => setMarkovTime(event.target.value)} disabled={status !== 'ready' || exporting !== null} /></label>
             <button className="export-button" type="button" disabled={status !== 'ready' || exporting !== null || !validMarkov} onClick={() => void clusterCurrentNetwork()}>
-              {exporting === 'cluster' ? 'Preparando…' : 'Clusterizar rede'}
+              {exporting === 'cluster' ? 'Preparing…' : 'Cluster network'}
             </button>
-            <button className="export-button" type="button" disabled={status !== 'ready' || exporting !== null} onClick={() => void exportFile('json')} title="Baixar a rede e seus atributos em JSON">
+            <button className="export-button" type="button" disabled={status !== 'ready' || exporting !== null} onClick={() => void exportFile('json')} title="Download the network and its attributes as JSON">
               <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
                 <path d="M3 19v6h22v-6 M14 3v16m-6-6 6 6 6-6" />
               </svg>
-              {exporting === 'json' ? 'Exportando…' : 'Exportar Rede'}<span className="sr-only"> (JSON)</span>
+              {exporting === 'json' ? 'Exporting…' : 'Export Network'}<span className="sr-only"> (JSON)</span>
             </button>
-            <button className="export-button" type="button" disabled={status !== 'ready' || exporting !== null} onClick={() => void exportFile('png')} title="Baixar a visualização em PNG com o fundo ativo">
+            <button className="export-button" type="button" disabled={status !== 'ready' || exporting !== null} onClick={() => void exportFile('png')} title="Download the visualization as PNG with the current background">
               <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
                 <rect x="2" y="3" width="24" height="22" rx="2" />
                 <circle cx="9" cy="10" r="2" />
                 <path d="m3 23 8-9 5 5 4-6 6 8" />
               </svg>
-              {exporting === 'png' ? 'Exportando…' : 'Exportar Imagem'}<span className="sr-only"> (PNG, fundo ativo)</span>
+              {exporting === 'png' ? 'Exporting…' : 'Export Image'}<span className="sr-only"> (PNG, current background)</span>
             </button>
           </div>
         </div>
         {stats?.search && status === 'ready' && (
           <p className="search-network-summary" role="status">
-            OpenAlex · {stats.search.totalResults.toLocaleString('pt-BR')} artigos coletados · {stats.nodeCount.toLocaleString('pt-BR')} na rede · consulta completa · {stats.search.clusterCount.toLocaleString('pt-BR')} grupos.
-            {' '}{source.kind === 'search' && source.criteria.network_type === 'similarity' ? 'Arestas: similaridade textual entre artigos.' : 'Arestas: citações entre os artigos encontrados pela consulta.'}
-            {' '}Exibindo apenas o maior componente conectado, com todos os seus clusters.
-            {stats.search.isolatedPapers > 0 && ` ${stats.search.isolatedPapers.toLocaleString('pt-BR')} artigos sem conexões internas foram excluídos da visualização.`}
-            {stats.search.disconnectedPapers > 0 && ` ${stats.search.disconnectedPapers.toLocaleString('pt-BR')} artigos em componentes menores foram excluídos da visualização.`}
+            OpenAlex · {stats.search.totalResults.toLocaleString('en-US')} articles collected · {stats.nodeCount.toLocaleString('en-US')} in the network · collection complete · {stats.search.clusterCount.toLocaleString('en-US')} groups.
+            {' '}{source.kind === 'search' && source.criteria.network_type === 'similarity' ? 'Edges: text similarity between articles.' : 'Edges: citations between the articles found by the query.'}
+            {' '}Showing only the largest connected component, including all its clusters.
+            {stats.search.isolatedPapers > 0 && ` ${stats.search.isolatedPapers.toLocaleString('en-US')} articles without internal connections were excluded from the visualization.`}
+            {stats.search.disconnectedPapers > 0 && ` ${stats.search.disconnectedPapers.toLocaleString('en-US')} articles in smaller components were excluded from the visualization.`}
           </p>
         )}
         {exportMessage && status === 'ready' && <p className={`export-feedback${exportFailed ? ' is-error' : ''}`} role={exportFailed ? 'alert' : 'status'}>{exportMessage}</p>}
@@ -213,19 +213,19 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
             <div className="graph-status" role="status">
               {source.kind === 'search' ? <>
                 <NetworkProgress progress={progress} />
-                <button className="retry-button" type="button" onClick={onCancel}>Cancelar geração</button>
+                <button className="retry-button" type="button" onClick={onCancel}>Cancel generation</button>
               </> : <>
                 <span className="loading-indicator" aria-hidden="true" />
-                <p>{source.kind === 'cluster' ? 'Clusterizando a rede e recebendo o resultado da API…' : source.kind === 'file' ? 'Importando a rede do arquivo…' : 'Carregando a rede de demonstração…'}</p>
+                <p>{source.kind === 'cluster' ? 'Clustering the network and receiving the API result…' : source.kind === 'file' ? 'Importing the network from file…' : 'Loading the demonstration network…'}</p>
               </>}
             </div>
           )}
           {status === 'error' && (
             <div className="graph-status" role="alert">
-              <h2>Não foi possível abrir a rede</h2>
+              <h2>Could not open the network</h2>
               <p>{error}</p>
               <NetworkUsage usage={progress?.usage} />
-              <button className="retry-button" type="button" onClick={onRetry}>Tentar novamente</button>
+              <button className="retry-button" type="button" onClick={onRetry}>Try again</button>
             </div>
           )}
           {importControl}
@@ -233,7 +233,7 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
         </div>
         {status === 'ready' && <NetworkAnalysis getNetwork={() => graph.current!.exportNetwork()} applyFilters={(rules) => graph.current?.applyFilters(rules)} />}
         <p className="graph-instructions" role="status">
-          {status === 'ready' && stats ? `${stats.nodeCount.toLocaleString('pt-BR')} nós · ${stats.edgeCount.toLocaleString('pt-BR')} arestas. Arraste para girar; Shift + arrastar para deslocar; roda do mouse ou dois dedos para ampliar.` : ''}
+          {status === 'ready' && stats ? `${stats.nodeCount.toLocaleString('en-US')} nodes · ${stats.edgeCount.toLocaleString('en-US')} edges. Drag to rotate; Shift + drag to pan; use the mouse wheel or two fingers to zoom.` : ''}
         </p>
       </section>
     );
@@ -268,10 +268,10 @@ export default function NetworkPanel({ status, source, stats, error, onReady, on
             <circle className="empty-network-center" cx="130" cy="113" r="11.5" />
           </g>
         </svg>
-        <h1 id="network-empty-title">Sua rede aparecerá aqui</h1>
+        <h1 id="network-empty-title">Your network will appear here</h1>
         <p className="empty-state-description">
-          Pesquise um tema acima para gerar sua rede de artigos.
-          <br className="desktop-break" /> Você também pode arrastar ou importar um arquivo XNET, BXNET ou JSON.
+          Search for a topic above to generate your article network.
+          <br className="desktop-break" /> You can also drag and drop or import an XNET, BXNET or JSON file.
         </p>
         {importControl}
         {importError && <p className="import-error" role="alert">{importError}</p>}

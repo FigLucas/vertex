@@ -19,7 +19,7 @@ MAX_NEIGHBORS = 10
 
 def build_similarity_network(response: OpenAlexResponse, search: SearchRequest) -> NetworkData:
     if len(response.results) > MAX_SIMILARITY_PAPERS:
-        raise HTTPException(422, f"A rede de similaridade aceita até {MAX_SIMILARITY_PAPERS} artigos. Restrinja a busca com filtros.")
+        raise HTTPException(422, f"The similarity network supports up to {MAX_SIMILARITY_PAPERS} articles. Narrow the search using filters.")
     network = build_citation_network(response, search)
     works = list({work.id: work for work in reversed(response.results)}.values())[::-1]
     # Only articles with an abstract participate, as in the supplied notebook.
@@ -65,13 +65,13 @@ def load_specter():
         module = importlib.import_module("sentence_transformers")
         return module.SentenceTransformer("sentence-transformers/allenai-specter", device="cpu", revision="2c68eeca61259b2dd70c3f2628219f925df7031a")
     except Exception as error:
-        raise HTTPException(503, "Modelo SPECTER indisponível. Instale o extra semantic e verifique o download do modelo.") from error
+        raise HTTPException(503, "SPECTER model unavailable. Install the semantic extra and check the model download.") from error
 
 
 def build_semantic_network(network, works, documents):
     available = [i for i, doc in enumerate(documents) if doc]
     if len(available) < 2:
-        raise HTTPException(422, "São necessários pelo menos dois artigos com resumo para calcular similaridade.")
+        raise HTTPException(422, "At least two articles with abstracts are required to calculate similarity.")
     model = load_specter()
     texts = [f"{works[i].title or ''}{model.tokenizer.sep_token}{abstract_text(works[i].abstract_inverted_index)}" for i in available]
     vectors = model.encode(texts, batch_size=16, convert_to_numpy=True, normalize_embeddings=True, show_progress_bar=False)

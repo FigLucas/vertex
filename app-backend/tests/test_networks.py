@@ -68,7 +68,7 @@ def test_network_without_edges_returns_actionable_error():
         "use_major_component": False,
     })
     assert response.status_code == 422
-    assert "não possui nós conectados" in response.json()["detail"]
+    assert "no nodes connected" in response.json()["detail"]
 
 
 def test_isolates_are_removed_before_clustering_and_all_connected_components_remain(monkeypatch):
