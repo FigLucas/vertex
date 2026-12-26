@@ -48,6 +48,28 @@ test('JSON aceita edges e nós isolados, e a extensão não diferencia maiúscul
   }
 });
 
+test('importa JSON bibliográfico antigo com atributos nulos e preserva os dados disponíveis', async () => {
+  const network = await importNetworkFile(textFile('antiga.json', JSON.stringify({
+    directed: true,
+    graph: { query: null, source: 'OpenAlex' },
+    nodes: [
+      { id: 'W1', title: null, abstract: null, label: 'Artigo A' },
+      { id: 'W2', title: 'Artigo B', abstract: 'Resumo disponível', label: 'Artigo B' },
+    ],
+    links: [{ source: 'W1', target: 'W2', weight: null }],
+  })));
+  try {
+    assert.equal(network.nodeCount, 2);
+    assert.equal(network.edgeCount, 1);
+    assert.ok(network.getOutNeighbors(0).nodes.includes(1));
+    assert.equal(network.getOutNeighbors(1).nodes.length, 0);
+    assert.equal(network.getNodeStringAttribute('abstract', 1), 'Resumo disponível');
+    assert.equal(network.getNodeStringAttribute('label', 0), 'Artigo A');
+  } finally {
+    network.dispose();
+  }
+});
+
 test('rejeita extensão incompatível, arquivo vazio e JSON sem uma rede válida', async () => {
   await assert.rejects(importNetworkFile(textFile('rede.txt', '')), /\.xnet, \.bxnet ou \.json/);
   await assert.rejects(importNetworkFile(textFile('rede.xnet', '')), /está vazio/);
