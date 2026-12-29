@@ -2,6 +2,8 @@
 
 Este pacote inicia o frontend e o backend usando imagens prontas do GitHub Container Registry. Não é necessário ter o código-fonte, Python, Node ou uv.
 
+As imagens configuradas neste pacote são públicas; não é necessário iniciar sessão no GitHub. Este Compose baixa imagens prontas e não constrói imagens a partir do código-fonte.
+
 ## Requisitos
 
 - Windows ou Linux com processador Intel/AMD de 64 bits.
@@ -12,10 +14,10 @@ Este pacote inicia o frontend e o backend usando imagens prontas do GitHub Conta
 
 Coloque `docker-compose.yaml`, `.env.example` e este README na mesma pasta. Copie `.env.example` para `.env` usando o explorador de arquivos. No `.env`, configure:
 
-- `VERTEX_REGISTRY_IMAGE`: prefixo publicado, já preenchido como `ghcr.io/seu-usuario/seu-repositorio`.
-- `VERTEX_VERSION`: versão publicada; inicialmente `0.1.0`.
+- `VERTEX_REGISTRY_IMAGE`: prefixo publicado, já preenchido como `ghcr.io/figlucas/vertex`.
+- `VERTEX_VERSION`: versão publicada; inicialmente `0.4.0`.
 - `OPENALEX_API_KEY`: chave da conta que fará as consultas. Preencha-a apenas neste computador e não compartilhe o arquivo.
-- `VERTEX_PORT`: porta local, inicialmente `8080`.
+- `VERTEX_PORT`: porta local, inicialmente `8085`.
 
 Se as imagens forem privadas, o usuário do GitHub precisa ter permissão de leitura dos pacotes. Crie um personal access token **classic** com `read:packages`, autorize-o para SSO se a organização exigir e execute:
 
@@ -33,7 +35,7 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-Acesse **http://localhost:8080**, ou a porta configurada. O app atende somente neste computador. O backend fica na rede interna dos contêineres. HTTPS e acesso pela internet não são necessários para esta instalação local.
+Acesse **http://localhost:8085**, ou a porta configurada. O app atende somente neste computador. O backend fica na rede interna dos contêineres. HTTPS e acesso pela internet não são necessários para esta instalação local.
 
 O backend já inclui o modelo e os recursos NLTK. Sem a chave do OpenAlex, é possível abrir a interface e importar arquivos; a pesquisa avisa que falta configurar a chave. A capacidade das consultas depende da memória disponível no Docker e da franquia da conta OpenAlex. O app continua coletando todos os artigos da consulta.
 
@@ -57,4 +59,4 @@ docker compose start
 docker compose down
 ```
 
-`down` remove os contêineres. As redes são processadas em memória: exporte os resultados desejados pela interface antes de encerrar. Se a porta estiver ocupada, altere `VERTEX_PORT` e execute `docker compose up -d`.
+`down` remove os contêineres. As coletas persistentes são armazenadas no volume `vh-data`. Não use `docker compose down -v` se quiser preservá-las. Exporte também os resultados que deseja guardar. Se a porta estiver ocupada, altere `VERTEX_PORT` e execute `docker compose up -d`.
